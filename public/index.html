@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Karirku — Agregator Loker & Magang Fresh Graduate</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Header / Navigation -->
+  <header class="site-header">
+    <div class="header-container">
+      <div class="brand">
+        <div class="brand-badge">AUTOPILOT</div>
+        <div class="brand-title">
+          <h1>Karirku</h1>
+          <span class="brand-tagline">Agregator Magang & Fresh Graduate Indonesia</span>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <button id="btn-sync" class="btn btn-secondary">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+          <span>Sinkronisasi Data Baru</span>
+        </button>
+        <button id="btn-match-modal" class="btn btn-primary">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          <span>Cocokkan CV & Skill</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Stats Bar & Sources Bar -->
+  <section class="sources-strip">
+    <div class="strip-container">
+      <div class="strip-item">
+        <span class="strip-dot"></span>
+        <span>Sumber Terpantau:</span>
+        <strong id="stat-sources">3 Channel Telegram • 3 Akun IG Karir • 3 Portal Web</strong>
+      </div>
+      <div class="strip-item">
+        <span>Total Lowongan Aktif:</span>
+        <strong id="stat-total-jobs">0 Lowongan</strong>
+      </div>
+      <div class="strip-item">
+        <span>Pembaruan Terakhir:</span>
+        <strong id="stat-last-sync">Baru saja</strong>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Layout -->
+  <main class="main-container">
+    <!-- Filter Bar -->
+    <section class="control-panel">
+      <div class="search-box">
+        <svg class="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="search-input" placeholder="Cari posisi, perusahaan, atau skill (misal: Frontend, Admin, Desain, Excel)...">
+        <button id="btn-clear-search" class="btn-clear" style="display: none;">&times;</button>
+      </div>
+
+      <div class="filter-groups">
+        <div class="filter-col">
+          <label>Kategori Bidang</label>
+          <select id="filter-category" class="select-control">
+            <option value="All">Semua Bidang</option>
+            <option value="Technology & IT">Teknologi & IT</option>
+            <option value="Design & Creative">Desain & Kreatif</option>
+            <option value="Marketing & Content">Marketing & Konten</option>
+            <option value="Banking & Finance">Perbankan & Keuangan</option>
+            <option value="Administration & HR">Administrasi & HR</option>
+          </select>
+        </div>
+
+        <div class="filter-col">
+          <label>Tipe Lowongan</label>
+          <select id="filter-type" class="select-control">
+            <option value="All">Semua Tipe</option>
+            <option value="Magang (Internship)">Magang (Internship)</option>
+            <option value="Fresh Graduate">Fresh Graduate</option>
+          </select>
+        </div>
+
+        <div class="filter-col">
+          <label>Sistem Kerja</label>
+          <select id="filter-workmode" class="select-control">
+            <option value="All">Semua Sistem</option>
+            <option value="Remote">Remote (WFH)</option>
+            <option value="Hybrid">Hybrid</option>
+            <option value="WFO">WFO</option>
+          </select>
+        </div>
+
+        <div class="filter-col">
+          <label>Status Lamaran Anda</label>
+          <select id="filter-user-status" class="select-control">
+            <option value="All">Semua Status</option>
+            <option value="Saved">Tersimpan</option>
+            <option value="Applied">Sudah Dilamar</option>
+            <option value="Interview">Tahap Interview</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Match Banner (If CV matched) -->
+    <div id="match-active-banner" class="match-banner" style="display: none;">
+      <div>
+        <strong>Mode Pencocokan Profil Aktif:</strong>
+        <span id="match-keywords-label"></span>
+      </div>
+      <button id="btn-reset-match" class="btn-text">Reset Pencocokan</button>
+    </div>
+
+    <!-- Job Feed Grid -->
+    <section class="job-feed-section">
+      <div class="feed-header">
+        <h2 id="feed-heading">Lowongan Tersedia</h2>
+        <span id="feed-count" class="feed-count-badge">Memuat...</span>
+      </div>
+
+      <div id="job-grid" class="job-grid">
+        <!-- Rendered via JS -->
+      </div>
+
+      <div id="empty-state" class="empty-state" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <h3>Tidak ada lowongan yang sesuai kriteria</h3>
+        <p>Coba ubah kata kunci pencarian atau reset filter untuk melihat lowongan lainnya.</p>
+        <button id="btn-reset-filters" class="btn btn-secondary">Reset Semua Filter</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Crawler Terminal Drawer (Shows automated live scraping log) -->
+  <div id="crawler-drawer" class="crawler-drawer">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <span class="status-indicator live"></span>
+        <h3>Live Crawler Engine Status</h3>
+      </div>
+      <button id="btn-close-drawer" class="btn-icon">&times;</button>
+    </div>
+    <div id="crawler-logs" class="crawler-logs">
+      <div class="log-line text-muted">Mesin siap melakukan sinkronisasi otomatis. Klik tombol di atas untuk memulai pemindaian sumber.</div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="job-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+      <button id="btn-close-modal" class="modal-close">&times;</button>
+      
+      <div class="modal-header">
+        <div class="modal-meta-top">
+          <span id="modal-type" class="badge badge-type">Magang</span>
+          <span id="modal-workmode" class="badge badge-mode">Hybrid</span>
+          <span id="modal-source" class="badge badge-source">Telegram</span>
+        </div>
+        <h2 id="modal-title">Frontend Developer Intern</h2>
+        <div id="modal-company" class="modal-company">PT Contoh Indonesia</div>
+        <div class="modal-details-strip">
+          <div class="strip-cell">
+            <span class="cell-label">Lokasi</span>
+            <span id="modal-location" class="cell-val">Jakarta</span>
+          </div>
+          <div class="strip-cell">
+            <span class="cell-label">Gaji / Uang Saku</span>
+            <span id="modal-salary" class="cell-val">Rp 2.500.000</span>
+          </div>
+          <div class="strip-cell">
+            <span class="cell-label">Batas Pendaftaran</span>
+            <span id="modal-deadline" class="cell-val">2026-12-01</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <h3>Deskripsi Pekerjaan</h3>
+        <p id="modal-desc" class="modal-desc"></p>
+
+        <h3>Persyaratan & Kualifikasi</h3>
+        <ul id="modal-reqs" class="modal-reqs-list"></ul>
+
+        <div class="modal-tracker-row">
+          <label for="modal-track-select">Status Lamaran Anda:</label>
+          <select id="modal-track-select" class="select-control compact">
+            <option value="None">Belum Dilamar</option>
+            <option value="Saved">Disimpan</option>
+            <option value="Applied">Sudah Dikirim (Applied)</option>
+            <option value="Interview">Dipanggil Interview</option>
+            <option value="Offered">Diterima (Offer)</option>
+            <option value="Rejected">Belum Berhasil</option>
+          </select>
+        </div>
+
+        <!-- Cold Email Helper -->
+        <div class="email-helper-box">
+          <div class="email-helper-header">
+            <h4>Draf Email Lamaran Cepat</h4>
+            <button id="btn-copy-email" class="btn btn-sm">Salin Draf Email</button>
+          </div>
+          <textarea id="email-template-text" readonly rows="5" class="email-text"></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-modal-close-footer" class="btn btn-secondary">Tutup</button>
+        <a id="btn-modal-apply" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+          Buka Tautan Resmi / Lamar Sekarang &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- CV & Skills Matcher Modal -->
+  <div id="match-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card modal-compact">
+      <button id="btn-close-match-modal" class="modal-close">&times;</button>
+      <div class="modal-header">
+        <h2>Cocokkan Minat & Skill</h2>
+        <p class="modal-subtitle">Sistem akan memindai seluruh lowongan yang tersedia dan memberi skor kecocokan persentase (%) otomatis.</p>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="input-major">Jurusan / Pendidikan Terakhir</label>
+          <input type="text" id="input-major" class="input-text" placeholder="Contoh: Teknik Informatika, DKV, Akuntansi, Manajemen">
+        </div>
+        <div class="form-group">
+          <label for="input-skills">Keahlian & Minat (Pisahkan dengan koma)</label>
+          <textarea id="input-skills" rows="3" class="input-text" placeholder="Contoh: React, JavaScript, Figma, Excel, Social Media, CapCut, SQL"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-match" class="btn btn-secondary">Batal</button>
+        <button id="btn-submit-match" class="btn btn-primary">Hitung Skor Kecocokan</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-container">
+      <p>&copy; 2026 Karirku Engine — Dibangun dengan prinsip anti-slop: cepat, fungsional, dan relevan untuk pencari kerja.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

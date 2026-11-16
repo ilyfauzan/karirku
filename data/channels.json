@@ -1,0 +1,65 @@
+{
+  "telegram_channels": [
+    {
+      "id": "infolokerid",
+      "name": "Info Loker & Magang Indonesia",
+      "username": "infolokerid",
+      "url": "https://t.me/s/infolokerid",
+      "category": "General & Magang",
+      "status": "Active"
+    },
+    {
+      "id": "magangfreshgrad",
+      "name": "Magang & Fresh Graduate ID",
+      "username": "magangfreshgrad",
+      "url": "https://t.me/s/magangfreshgrad",
+      "category": "Fresh Graduate",
+      "status": "Active"
+    },
+    {
+      "id": "lokertechid",
+      "name": "Tech & Creative Internship ID",
+      "username": "lokertechid",
+      "url": "https://t.me/s/lokertechid",
+      "category": "IT & Creative",
+      "status": "Active"
+    }
+  ],
+  "instagram_targets": [
+    {
+      "handle": "@magangupdate",
+      "name": "Magang Update",
+      "focus": "Internship Mahasiswa & Fresh Grad",
+      "status": "Monitored"
+    },
+    {
+      "handle": "@bumn_karir",
+      "name": "BUMN Career Track",
+      "focus": "Magang Generasi Bertalenta (MAGENTA) & Rekrutmen Bersama",
+      "status": "Monitored"
+    },
+    {
+      "handle": "@kampusmerdeka.ri",
+      "name": "MSIB Kemendikbud",
+      "focus": "Magang Bersertifikat Industri",
+      "status": "Monitored"
+    }
+  ],
+  "portal_endpoints": [
+    {
+      "name": "Kalibrr Indonesia (Internship & Entry Level)",
+      "target": "https://www.kalibrr.com/api/job_board/search?query=internship&country=Indonesia",
+      "type": "REST API"
+    },
+    {
+      "name": "Glints Fresh Graduate Explorer",
+      "target": "https://glints.com/id/opportunities/jobs/explore?types=INTERNSHIP,ENTRY_LEVEL",
+      "type": "Web Feed"
+    },
+    {
+      "name": "Dealls Indonesian Internships",
+      "target": "https://dealls.com/jobs?type=internship",
+      "type": "Web Feed"
+    }
+  ]
+}
