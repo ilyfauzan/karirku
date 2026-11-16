@@ -94,9 +94,15 @@ const server = http.createServer((req, res) => {
 
   // Trigger automated crawler
   if (pathname === '/api/sync' && method === 'POST') {
-    const result = runCrawlerSync();
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(result));
+    runCrawlerSync()
+      .then(result => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      })
+      .catch(err => {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      });
     return;
   }
 
