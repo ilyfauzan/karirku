@@ -174,6 +174,16 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Tidak ada deskripsi rinci.';
 
+  // Source Verification Link
+  const sourceNameEl = document.getElementById('modal-source-name');
+  const sourceUrlEl = document.getElementById('modal-source-url');
+  const sourceUrlTextEl = document.getElementById('modal-source-url-text');
+
+  sourceNameEl.textContent = selectedJob.source || 'Portal Karir';
+  const realUrl = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
+  sourceUrlEl.href = realUrl;
+  sourceUrlTextEl.textContent = realUrl.length > 50 ? realUrl.substring(0, 48) + '...' : realUrl;
+
   // Render Requirements List
   const reqsUl = document.getElementById('modal-reqs');
   reqsUl.innerHTML = (selectedJob.requirements || []).map(r => `<li>${r}</li>`).join('');
