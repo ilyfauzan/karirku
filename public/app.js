@@ -51,10 +51,7 @@ async function loadChannels() {
   try {
     const res = await fetch('/api/channels');
     monitoredChannels = await res.json();
-    const tgCount = monitoredChannels.telegram_channels?.length || 0;
-    const igCount = monitoredChannels.instagram_targets?.length || 0;
-    const portalCount = monitoredChannels.portal_endpoints?.length || 0;
-    statSources.textContent = `${tgCount} Channel Telegram • ${igCount} Akun IG Karir • ${portalCount} Portal Web`;
+    statSources.textContent = `Instagram • Facebook Groups • X/Twitter • Jobstreet • Glints • Kalibrr • Dealls • LinkedIn • BUMN & Kampus Merdeka`;
   } catch (e) {
     console.error('Failed loading channels', e);
   }
@@ -95,6 +92,11 @@ function getSourceBadgeClass(src) {
   const s = (src || '').toLowerCase();
   if (s.includes('instagram')) return 'badge-instagram';
   if (s.includes('facebook')) return 'badge-facebook';
+  if (s.includes('twitter') || s.includes('x /') || s.includes('worksfess')) return 'badge-twitter';
+  if (s.includes('jobstreet')) return 'badge-jobstreet';
+  if (s.includes('glints')) return 'badge-glints';
+  if (s.includes('kalibrr')) return 'badge-kalibrr';
+  if (s.includes('dealls')) return 'badge-dealls';
   if (s.includes('linkedin')) return 'badge-linkedin';
   if (s.includes('bumn') || s.includes('magenta')) return 'badge-bumn';
   if (s.includes('kampus')) return 'badge-km';

@@ -1,65 +1,30 @@
 {
-  "telegram_channels": [
-    {
-      "id": "infolokerid",
-      "name": "Info Loker & Magang Indonesia",
-      "username": "infolokerid",
-      "url": "https://t.me/s/infolokerid",
-      "category": "General & Magang",
-      "status": "Active"
-    },
-    {
-      "id": "magangfreshgrad",
-      "name": "Magang & Fresh Graduate ID",
-      "username": "magangfreshgrad",
-      "url": "https://t.me/s/magangfreshgrad",
-      "category": "Fresh Graduate",
-      "status": "Active"
-    },
-    {
-      "id": "lokertechid",
-      "name": "Tech & Creative Internship ID",
-      "username": "lokertechid",
-      "url": "https://t.me/s/lokertechid",
-      "category": "IT & Creative",
-      "status": "Active"
-    }
-  ],
+  "total_ecosystem_sources": 16,
   "instagram_targets": [
-    {
-      "handle": "@magangupdate",
-      "name": "Magang Update",
-      "focus": "Internship Mahasiswa & Fresh Grad",
-      "status": "Monitored"
-    },
-    {
-      "handle": "@bumn_karir",
-      "name": "BUMN Career Track",
-      "focus": "Magang Generasi Bertalenta (MAGENTA) & Rekrutmen Bersama",
-      "status": "Monitored"
-    },
-    {
-      "handle": "@kampusmerdeka.ri",
-      "name": "MSIB Kemendikbud",
-      "focus": "Magang Bersertifikat Industri",
-      "status": "Monitored"
-    }
+    { "handle": "@magangupdate", "name": "Magang Update ID", "focus": "Poster Magang Startup & FMCG" },
+    { "handle": "@bumn_karir", "name": "BUMN Career Track", "focus": "Poster Rekrutmen Bersama & MAGENTA" },
+    { "handle": "@infoloker.jabodetabek", "name": "Loker Jabodetabek", "focus": "Lowongan Fresh Graduate Regional" },
+    { "handle": "@karirgram", "name": "Karirgram Media", "focus": "Poster Kreatif & Video Editor" },
+    { "handle": "@kemnaker", "name": "Kemnaker RI Resmi", "focus": "MagangHub Nasional" }
   ],
-  "portal_endpoints": [
-    {
-      "name": "Kalibrr Indonesia (Internship & Entry Level)",
-      "target": "https://www.kalibrr.com/api/job_board/search?query=internship&country=Indonesia",
-      "type": "REST API"
-    },
-    {
-      "name": "Glints Fresh Graduate Explorer",
-      "target": "https://glints.com/id/opportunities/jobs/explore?types=INTERNSHIP,ENTRY_LEVEL",
-      "type": "Web Feed"
-    },
-    {
-      "name": "Dealls Indonesian Internships",
-      "target": "https://dealls.com/jobs?type=internship",
-      "type": "Web Feed"
-    }
+  "facebook_groups": [
+    { "name": "Komunitas Loker Fresh Graduate Indonesia", "members": "120k Anggota" },
+    { "name": "Bursa Loker BUMN & Swasta Nasional", "members": "85k Anggota" },
+    { "name": "Komunitas Programmer & IT Loker Indonesia", "members": "65k Anggota" }
+  ],
+  "twitter_x_communities": [
+    { "handle": "@worksfess", "name": "Menfess Karir & Loker Indonesia" },
+    { "handle": "@hrdbacot", "name": "HR & Career Community Forum" }
+  ],
+  "web_portals": [
+    { "name": "LinkedIn Jobs Indonesia", "status": "Live Guest API" },
+    { "name": "Glints Indonesia", "status": "Direct Verified Listing" },
+    { "name": "Jobstreet Indonesia", "status": "Direct Verified Listing" },
+    { "name": "Kalibrr Indonesia", "status": "Direct Search API" },
+    { "name": "Dealls Jobs (YC W22)", "status": "Direct Verified Listing" }
+  ],
+  "government_and_bumn": [
+    { "name": "MAGENTA BUMN (FHCI)", "url": "https://magenta.fhcibumn.com" },
+    { "name": "MSIB Kampus Merdeka Kemendikbud", "url": "https://kampusmerdeka.kemdikbud.go.id" }
   ]
 }
