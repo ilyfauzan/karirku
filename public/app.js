@@ -1,8 +1,9 @@
 // State
 let allJobs = [];
+let filteredJobs = [];
 let matchScores = {};
 let selectedJob = null;
-let monitoredChannels = null;
+let currentPillFilter = 'all';
 
 // DOM Elements
 const jobGrid = document.getElementById('job-grid');
@@ -10,26 +11,18 @@ const emptyState = document.getElementById('empty-state');
 const feedCount = document.getElementById('feed-count');
 const searchInput = document.getElementById('search-input');
 const btnClearSearch = document.getElementById('btn-clear-search');
-const filterCategory = document.getElementById('filter-category');
-const filterType = document.getElementById('filter-type');
-const filterWorkMode = document.getElementById('filter-workmode');
 const filterUserStatus = document.getElementById('filter-user-status');
-const filterSource = document.getElementById('filter-source');
 const btnResetFilters = document.getElementById('btn-reset-filters');
+const filterPillsContainer = document.getElementById('filter-pills');
 
 const btnSync = document.getElementById('btn-sync');
 const crawlerDrawer = document.getElementById('crawler-drawer');
 const crawlerLogs = document.getElementById('crawler-logs');
 const btnCloseDrawer = document.getElementById('btn-close-drawer');
 
-const statSources = document.getElementById('stat-sources');
-const statTotalJobs = document.getElementById('stat-total-jobs');
-const statLastSync = document.getElementById('stat-last-sync');
-
 // Modals
 const jobModal = document.getElementById('job-modal');
 const btnCloseModal = document.getElementById('btn-close-modal');
-const btnModalCloseFooter = document.getElementById('btn-modal-close-footer');
 const btnModalApply = document.getElementById('btn-modal-apply');
 const modalTrackSelect = document.getElementById('modal-track-select');
 const btnCopyEmail = document.getElementById('btn-copy-email');
@@ -46,65 +39,123 @@ const matchActiveBanner = document.getElementById('match-active-banner');
 const matchKeywordsLabel = document.getElementById('match-keywords-label');
 const btnResetMatch = document.getElementById('btn-reset-match');
 
-// Fetch and Load Initial Data
-async function loadChannels() {
-  try {
-    const res = await fetch('/api/channels');
-    monitoredChannels = await res.json();
-    statSources.textContent = `Instagram • Facebook Groups • X/Twitter • Jobstreet • Glints • Kalibrr • Dealls • LinkedIn • BUMN & Kampus Merdeka`;
-  } catch (e) {
-    console.error('Failed loading channels', e);
-  }
+// Generate 2-letter Initials for Company Avatar
+function getCompanyInitials(name) {
+  if (!name) return 'CO';
+  const clean = name.replace(/^(PT|CV)\s+/i, '').trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+// Format Simple Clean Source Label
+function getShortSource(src) {
+  if (!src) return 'Web';
+  const s = src.toLowerCase();
+  if (s.includes('instagram')) return 'Instagram';
+  if (s.includes('facebook')) return 'Facebook';
+  if (s.includes('twitter') || s.includes('x /')) return 'Twitter / X';
+  if (s.includes('jobstreet')) return 'Jobstreet';
+  if (s.includes('glints')) return 'Glints';
+  if (s.includes('kalibrr')) return 'Kalibrr';
+  if (s.includes('dealls')) return 'Dealls';
+  if (s.includes('linkedin')) return 'LinkedIn';
+  if (s.includes('bumn') || s.includes('magenta')) return 'BUMN';
+  if (s.includes('kampus')) return 'Kampus Merdeka';
+  return src.split(':')[0];
+}
+
+// Fetch and Load Jobs
 async function loadJobs() {
   try {
-    const params = new URLSearchParams();
-    if (searchInput.value.trim()) params.append('q', searchInput.value.trim());
-    if (filterCategory.value !== 'All') params.append('category', filterCategory.value);
-    if (filterType.value !== 'All') params.append('type', filterType.value);
-    if (filterWorkMode.value !== 'All') params.append('workMode', filterWorkMode.value);
-    if (filterSource && filterSource.value !== 'All') params.append('source', filterSource.value);
-
-    const res = await fetch(`/api/jobs?${params.toString()}`);
+    const res = await fetch('/api/jobs');
     const data = await res.json();
     allJobs = data.jobs || [];
-
-    // Filter by user application status on client side if set
-    if (filterUserStatus.value !== 'All') {
-      allJobs = allJobs.filter(j => j.userStatus === filterUserStatus.value);
-    }
-
-    // Apply Match Scoring sort if active
-    if (Object.keys(matchScores).length > 0) {
-      allJobs.sort((a, b) => (matchScores[b.id] || 0) - (matchScores[a.id] || 0));
-    }
-
-    renderJobs(allJobs);
-    statTotalJobs.textContent = `${data.total || allJobs.length} Lowongan`;
+    applyFilters();
   } catch (err) {
     console.error('Failed fetching jobs', err);
     feedCount.textContent = 'Gagal memuat';
   }
 }
 
-function getSourceBadgeClass(src) {
-  const s = (src || '').toLowerCase();
-  if (s.includes('instagram')) return 'badge-instagram';
-  if (s.includes('facebook')) return 'badge-facebook';
-  if (s.includes('twitter') || s.includes('x /') || s.includes('worksfess')) return 'badge-twitter';
-  if (s.includes('jobstreet')) return 'badge-jobstreet';
-  if (s.includes('glints')) return 'badge-glints';
-  if (s.includes('kalibrr')) return 'badge-kalibrr';
-  if (s.includes('dealls')) return 'badge-dealls';
-  if (s.includes('linkedin')) return 'badge-linkedin';
-  if (s.includes('bumn') || s.includes('magenta')) return 'badge-bumn';
-  if (s.includes('kampus')) return 'badge-km';
-  return 'badge-source';
+// Apply Client-Side Filtering
+function applyFilters() {
+  const query = searchInput.value.trim().toLowerCase();
+  const userStatus = filterUserStatus.value;
+
+  filteredJobs = allJobs.filter(job => {
+    // Search query
+    if (query) {
+      const matchSearch = 
+        job.title.toLowerCase().includes(query) ||
+        job.company.toLowerCase().includes(query) ||
+        job.location.toLowerCase().includes(query);
+      if (!matchSearch) return false;
+    }
+
+    // User status
+    if (userStatus !== 'All' && job.userStatus !== userStatus) {
+      return false;
+    }
+
+    // Quick Pill Filter
+    if (currentPillFilter !== 'all') {
+      const cat = (job.category || '').toLowerCase();
+      const type = (job.type || '').toLowerCase();
+      const mode = (job.workMode || '').toLowerCase();
+      const src = (job.source || '').toLowerCase();
+
+      switch (currentPillFilter) {
+        case 'intern':
+          if (!type.includes('magang') && !type.includes('intern')) return false;
+          break;
+        case 'fresh':
+          if (!type.includes('fresh')) return false;
+          break;
+        case 'remote':
+          if (!mode.includes('remote') && !mode.includes('wfh')) return false;
+          break;
+        case 'bumn':
+          if (!src.includes('bumn') && !src.includes('kampus') && !src.includes('magenta')) return false;
+          break;
+        case 'instagram':
+          if (!src.includes('instagram')) return false;
+          break;
+        case 'jobstreet':
+          if (!src.includes('jobstreet')) return false;
+          break;
+        case 'glints':
+          if (!src.includes('glints')) return false;
+          break;
+        case 'it':
+          if (!cat.includes('technology') && !cat.includes('it')) return false;
+          break;
+        case 'design':
+          if (!cat.includes('design')) return false;
+          break;
+        case 'marketing':
+          if (!cat.includes('marketing')) return false;
+          break;
+        case 'finance':
+          if (!cat.includes('banking') && !cat.includes('finance')) return false;
+          break;
+      }
+    }
+
+    return true;
+  });
+
+  // Sort by match score if active
+  if (Object.keys(matchScores).length > 0) {
+    filteredJobs.sort((a, b) => (matchScores[b.id] || 0) - (matchScores[a.id] || 0));
+  }
+
+  renderJobs(filteredJobs);
 }
 
+// Render Clean Rows
 function renderJobs(jobs) {
-  feedCount.textContent = `${jobs.length} Ditemukan`;
+  feedCount.textContent = `${jobs.length} lowongan`;
 
   if (jobs.length === 0) {
     jobGrid.innerHTML = '';
@@ -115,49 +166,36 @@ function renderJobs(jobs) {
   emptyState.style.display = 'none';
   jobGrid.innerHTML = jobs.map(job => {
     const isIntern = job.type.toLowerCase().includes('magang') || job.type.toLowerCase().includes('intern');
-    const badgeTypeClass = isIntern ? 'badge-intern' : 'badge-fresh';
+    const typeLabel = isIntern ? 'Magang' : 'Fresh Grad';
+    const typeClass = isIntern ? 'tag-blue' : 'tag-gray';
+    const initials = getCompanyInitials(job.company);
+    const shortSource = getShortSource(job.source);
     const matchScore = matchScores[job.id];
-    const sourceClass = getSourceBadgeClass(job.source);
 
-    // Format deadline
-    const deadlineStr = job.deadline ? `Batas: ${job.deadline}` : 'Segera Ditutup';
-    const reqPreview = (job.requirements && job.requirements.length > 0)
-      ? job.requirements.slice(0, 2).map(r => `• ${r}`).join('<br>')
-      : job.description;
+    // Clean single-line meta: Company · City · Salary
+    const cleanSalary = job.salary ? job.salary.replace(' / bln', '').replace('Kompetitif (Standar Industri)', 'Kompetitif') : '';
+    const cleanLoc = job.location ? job.location.split('/')[0].trim() : 'Indonesia';
 
     return `
-      <div class="job-card" onclick="openJobDetail('${job.id}')">
-        <div class="card-top">
-          <div class="card-tags">
-            <span class="badge ${badgeTypeClass}">${job.type}</span>
-            <span class="badge badge-mode">${job.workMode}</span>
-            <span class="badge ${sourceClass}">${job.source}</span>
-            ${job.posterImage ? `<span class="badge badge-has-poster">📷 Poster Visual</span>` : ''}
-            ${matchScore ? `<span class="badge badge-match">${matchScore}% Cocok</span>` : ''}
-            ${job.userStatus && job.userStatus !== 'None' ? `<span class="user-status-pill status-${job.userStatus}">${translateStatus(job.userStatus)}</span>` : ''}
-          </div>
-          <h3 class="job-card-title">${job.title}</h3>
-          <div class="job-card-company">${job.company}</div>
-          
-          <div class="card-details">
-            <div class="card-details-item">
-              <span>Lokasi</span>
-              ${job.location}
+      <div class="job-item" onclick="openJobDetail('${job.id}')">
+        <div class="job-left">
+          <div class="company-avatar">${initials}</div>
+          <div class="job-info">
+            <h3 class="job-title">${job.title}</h3>
+            <div class="job-sub">
+              <span>${job.company}</span>
+              <span class="dot-separator">•</span>
+              <span>${cleanLoc}</span>
+              ${cleanSalary ? `<span class="dot-separator">•</span><span>${cleanSalary}</span>` : ''}
             </div>
-            <div class="card-details-item">
-              <span>Gaji / Uang Saku</span>
-              ${job.salary || 'Sesuai Standar'}
-            </div>
-          </div>
-
-          <div class="card-reqs-preview">
-            ${reqPreview}
           </div>
         </div>
 
-        <div class="card-footer">
-          <span class="deadline-indicator">${deadlineStr}</span>
-          <span class="btn-text">Lihat Detail &rarr;</span>
+        <div class="job-right">
+          ${matchScore ? `<span class="tag tag-match">${matchScore}% Cocok</span>` : ''}
+          <span class="tag ${typeClass}">${typeLabel}</span>
+          <span class="tag tag-source">${shortSource}</span>
+          ${job.userStatus && job.userStatus !== 'None' ? `<span class="status-pill status-${job.userStatus}">${translateStatus(job.userStatus)}</span>` : ''}
         </div>
       </div>
     `;
@@ -166,16 +204,16 @@ function renderJobs(jobs) {
 
 function translateStatus(st) {
   switch (st) {
-    case 'Saved': return 'Tersimpan';
-    case 'Applied': return 'Sudah Dilamar';
-    case 'Interview': return 'Interview';
-    case 'Offered': return 'Diterima';
-    case 'Rejected': return 'Belum Lolos';
-    default: return st;
+    case 'Saved': return '⭐';
+    case 'Applied': return '📬 Terkirim';
+    case 'Interview': return '💼 Interview';
+    case 'Offered': return '🎉 Diterima';
+    case 'Rejected': return '❌';
+    default: return '';
   }
 }
 
-// Open Job Details Modal
+// Open Detail Modal
 window.openJobDetail = function(jobId) {
   selectedJob = allJobs.find(j => j.id === jobId);
   if (!selectedJob) return;
@@ -184,13 +222,13 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-company').textContent = selectedJob.company;
   document.getElementById('modal-type').textContent = selectedJob.type;
   document.getElementById('modal-workmode').textContent = selectedJob.workMode;
-  document.getElementById('modal-source').textContent = selectedJob.source;
+  document.getElementById('modal-source-badge').textContent = getShortSource(selectedJob.source);
   document.getElementById('modal-location').textContent = selectedJob.location;
   document.getElementById('modal-salary').textContent = selectedJob.salary || 'Sesuai Standar';
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Tidak ada deskripsi rinci.';
 
-  // Poster Image Preview
+  // Poster Image Preview (clean)
   const posterWrap = document.getElementById('modal-poster-wrap');
   const posterImg = document.getElementById('modal-poster-img');
   if (selectedJob.posterImage) {
@@ -200,33 +238,29 @@ window.openJobDetail = function(jobId) {
     posterWrap.style.display = 'none';
   }
 
-  // Source Verification Link
+  // Source Row Link
   const sourceNameEl = document.getElementById('modal-source-name');
   const sourceUrlEl = document.getElementById('modal-source-url');
-  const sourceUrlTextEl = document.getElementById('modal-source-url-text');
+  sourceNameEl.textContent = selectedJob.source;
+  sourceUrlEl.href = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
 
-  sourceNameEl.textContent = selectedJob.source || 'Portal Karir';
-  const realUrl = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
-  sourceUrlEl.href = realUrl;
-  sourceUrlTextEl.textContent = realUrl.length > 50 ? realUrl.substring(0, 48) + '...' : realUrl;
-
-  // Render Requirements List
+  // Requirements List
   const reqsUl = document.getElementById('modal-reqs');
   reqsUl.innerHTML = (selectedJob.requirements || []).map(r => `<li>${r}</li>`).join('');
 
-  // Update Tracker Select
+  // Status Selector
   modalTrackSelect.value = selectedJob.userStatus || 'None';
 
-  // Apply Link
-  btnModalApply.href = selectedJob.applyUrl || '#';
+  // Apply Action Button
+  btnModalApply.href = selectedJob.applyUrl || selectedJob.sourceUrl || '#';
   if (selectedJob.applyEmail) {
-    btnModalApply.textContent = `Kirim Email ke ${selectedJob.applyEmail}`;
-    btnModalApply.href = `mailto:${selectedJob.applyEmail}?subject=${encodeURIComponent(`Lamaran Posisi: ${selectedJob.title} - [Nama Anda]`)}`;
+    btnModalApply.textContent = `Kirim Lamaran ke ${selectedJob.applyEmail} ↗`;
+    btnModalApply.href = `mailto:${selectedJob.applyEmail}?subject=${encodeURIComponent(`Lamaran: ${selectedJob.title} - [Nama Anda]`)}`;
   } else {
     btnModalApply.innerHTML = 'Buka Tautan Resmi / Lamar Sekarang &rarr;';
   }
 
-  // Pre-fill cold email draft
+  // Generate Email Draft
   generateColdEmail(selectedJob);
 
   jobModal.style.display = 'flex';
@@ -235,30 +269,24 @@ window.openJobDetail = function(jobId) {
 function generateColdEmail(job) {
   const emailDraft = `Yth. Tim Rekrutmen ${job.company},
 
-Perkenalkan saya [Nama Lengkap Anda], lulusan baru dari [Nama Universitas / Jurusan]. 
+Perkenalkan saya [Nama Lengkap Anda], lulusan baru dari [Nama Universitas / Jurusan]. Melalui informasi yang saya peroleh untuk posisi ${job.title}, saya bermaksud mengajukan diri untuk berkontribusi secara langsung.
 
-Melalui informasi lowongan yang saya dapatkan untuk posisi ${job.title}, saya tertarik untuk mengajukan diri dan berkontribusi secara langsung di ${job.company}. 
-
-Berdasarkan kualifikasi yang dicari, saya memiliki pemahaman di bidang ini, terbiasa beradaptasi dengan cepat, serta disiplin dalam berkolaborasi tim. Bersama email ini saya lampirkan berkas Curriculum Vitae (CV) dan portofolio untuk pertimbangan Bapak/Ibu lebih lanjut.
-
-Besar harapan saya untuk berdiskusi lebih lanjut dalam tahap wawancara. Terima kasih atas perhatian dan kesempatan yang diberikan.
+Bersama email ini saya lampirkan CV dan portofolio untuk pertimbangan Bapak/Ibu. Besar harapan saya untuk berdiskusi lebih lanjut dalam tahap wawancara.
 
 Hormat saya,
-[Nama Anda]
-[No. WhatsApp / HP]
-[Tautan Profil LinkedIn / Portofolio]`;
+[Nama Anda] - [Nomor Kontak / LinkedIn]`;
 
   emailTemplateText.value = emailDraft;
 }
 
-// Copy Email Draft
+// Copy Cold Email
 btnCopyEmail.addEventListener('click', () => {
   navigator.clipboard.writeText(emailTemplateText.value);
-  btnCopyEmail.textContent = 'Berhasil Disalin!';
-  setTimeout(() => { btnCopyEmail.textContent = 'Salin Draf Email'; }, 2000);
+  btnCopyEmail.textContent = 'Disalin!';
+  setTimeout(() => { btnCopyEmail.textContent = 'Salin Teks'; }, 1800);
 });
 
-// Update Application Status
+// Update Status from Modal
 modalTrackSelect.addEventListener('change', async (e) => {
   if (!selectedJob) return;
   const newStatus = e.target.value;
@@ -270,19 +298,16 @@ modalTrackSelect.addEventListener('change', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jobId: selectedJob.id, status: newStatus })
     });
-    loadJobs();
+    applyFilters();
   } catch (err) {
     console.error('Failed updating tracker', err);
   }
 });
 
-// Sync / Crawler Trigger
+// Sync Crawler Trigger
 btnSync.addEventListener('click', async () => {
   crawlerDrawer.classList.add('open');
-  crawlerLogs.innerHTML = `
-    <div class="log-line text-muted">[${new Date().toLocaleTimeString('id-ID')}] Memulai pengecekan sumber background...</div>
-    <div class="log-line text-muted">[INFO] Menghubungkan ke 3 Channel Telegram, 3 Akun IG Karir, dan 3 API Portal...</div>
-  `;
+  crawlerLogs.innerHTML = `<div>[${new Date().toLocaleTimeString('id-ID')}] Memeriksa pembaruan portal & medsos...</div>`;
 
   btnSync.disabled = true;
   btnSync.querySelector('span').textContent = 'Memindai...';
@@ -291,29 +316,22 @@ btnSync.addEventListener('click', async () => {
     const res = await fetch('/api/sync', { method: 'POST' });
     const result = await res.json();
 
-    // Animate logs
     for (const line of result.logs || []) {
       const div = document.createElement('div');
-      div.className = 'log-line';
-      if (line.includes('[NEW]')) div.style.color = '#4ade80';
-      if (line.includes('[SKIP]')) div.style.color = '#f87171';
       div.textContent = line;
       crawlerLogs.appendChild(div);
       crawlerLogs.scrollTop = crawlerLogs.scrollHeight;
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise(r => setTimeout(r, 100));
     }
 
-    statLastSync.textContent = new Date().toLocaleTimeString('id-ID');
     await loadJobs();
   } catch (err) {
     const errDiv = document.createElement('div');
-    errDiv.className = 'log-line';
-    errDiv.style.color = '#f87171';
     errDiv.textContent = `[ERROR] Gagal sinkronisasi: ${err.message}`;
     crawlerLogs.appendChild(errDiv);
   } finally {
     btnSync.disabled = false;
-    btnSync.querySelector('span').textContent = 'Sinkronisasi Data Baru';
+    btnSync.querySelector('span').textContent = 'Sinkronkan';
   }
 });
 
@@ -321,15 +339,46 @@ btnCloseDrawer.addEventListener('click', () => {
   crawlerDrawer.classList.remove('open');
 });
 
-// Match Skills Modal
-btnMatchModal.addEventListener('click', () => {
-  matchModal.style.display = 'flex';
+// Quick Pill Filtering
+filterPillsContainer.addEventListener('click', (e) => {
+  const pill = e.target.closest('.pill');
+  if (!pill) return;
+
+  filterPillsContainer.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  pill.classList.add('active');
+  currentPillFilter = pill.getAttribute('data-filter');
+  applyFilters();
 });
 
-function closeMatchModal() {
-  matchModal.style.display = 'none';
-}
+// Search Listeners
+let searchDebounce;
+searchInput.addEventListener('input', () => {
+  btnClearSearch.style.display = searchInput.value ? 'block' : 'none';
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(applyFilters, 200);
+});
 
+btnClearSearch.addEventListener('click', () => {
+  searchInput.value = '';
+  btnClearSearch.style.display = 'none';
+  applyFilters();
+});
+
+filterUserStatus.addEventListener('change', applyFilters);
+
+btnResetFilters.addEventListener('click', () => {
+  searchInput.value = '';
+  btnClearSearch.style.display = 'none';
+  filterUserStatus.value = 'All';
+  currentPillFilter = 'all';
+  filterPillsContainer.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  filterPillsContainer.querySelector('[data-filter="all"]').classList.add('active');
+  applyFilters();
+});
+
+// Profile Match Modal
+btnMatchModal.addEventListener('click', () => { matchModal.style.display = 'flex'; });
+function closeMatchModal() { matchModal.style.display = 'none'; }
 btnCloseMatchModal.addEventListener('click', closeMatchModal);
 btnCancelMatch.addEventListener('click', closeMatchModal);
 
@@ -338,7 +387,7 @@ btnSubmitMatch.addEventListener('click', async () => {
   const skills = inputSkills.value.trim();
 
   if (!major && !skills) {
-    alert('Silakan masukkan jurusan atau beberapa keahlian Anda.');
+    alert('Masukkan jurusan atau beberapa keahlian Anda.');
     return;
   }
 
@@ -359,13 +408,13 @@ btnSubmitMatch.addEventListener('click', async () => {
     });
 
     matchActiveBanner.style.display = 'flex';
-    matchKeywordsLabel.textContent = `Jurusan "${major || '-'}", Keahlian: "${skills || '-'}"`;
+    matchKeywordsLabel.textContent = `"${major || skills}"`;
     closeMatchModal();
-    loadJobs();
+    applyFilters();
   } catch (err) {
-    alert('Gagal mencocokkan kualifikasi.');
+    alert('Gagal mencocokkan profil.');
   } finally {
-    btnSubmitMatch.textContent = 'Hitung Skor Kecocokan';
+    btnSubmitMatch.textContent = 'Terapkan Pencocokan';
     btnSubmitMatch.disabled = false;
   }
 });
@@ -373,54 +422,16 @@ btnSubmitMatch.addEventListener('click', async () => {
 btnResetMatch.addEventListener('click', () => {
   matchScores = {};
   matchActiveBanner.style.display = 'none';
-  loadJobs();
+  applyFilters();
 });
 
-// Close Modals
-function closeJobModal() {
-  jobModal.style.display = 'none';
-}
+// Modal Close
+function closeJobModal() { jobModal.style.display = 'none'; }
 btnCloseModal.addEventListener('click', closeJobModal);
-btnModalCloseFooter.addEventListener('click', closeJobModal);
-
 window.addEventListener('click', (e) => {
   if (e.target === jobModal) closeJobModal();
   if (e.target === matchModal) closeMatchModal();
 });
 
-// Search & Filter Listeners
-let searchDebounce;
-searchInput.addEventListener('input', () => {
-  btnClearSearch.style.display = searchInput.value ? 'block' : 'none';
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(loadJobs, 250);
-});
-
-btnClearSearch.addEventListener('click', () => {
-  searchInput.value = '';
-  btnClearSearch.style.display = 'none';
-  loadJobs();
-});
-
-filterCategory.addEventListener('change', loadJobs);
-filterType.addEventListener('change', loadJobs);
-filterWorkMode.addEventListener('change', loadJobs);
-filterUserStatus.addEventListener('change', loadJobs);
-if (filterSource) filterSource.addEventListener('change', loadJobs);
-
-btnResetFilters.addEventListener('click', () => {
-  searchInput.value = '';
-  btnClearSearch.style.display = 'none';
-  filterCategory.value = 'All';
-  filterType.value = 'All';
-  filterWorkMode.value = 'All';
-  filterUserStatus.value = 'All';
-  if (filterSource) filterSource.value = 'All';
-  loadJobs();
-});
-
-// Initialize on DOM Ready
-document.addEventListener('DOMContentLoaded', () => {
-  loadChannels();
-  loadJobs();
-});
+// Init
+document.addEventListener('DOMContentLoaded', loadJobs);
