@@ -241,8 +241,14 @@ window.openJobDetail = function(jobId) {
   // Source Row Link
   const sourceNameEl = document.getElementById('modal-source-name');
   const sourceUrlEl = document.getElementById('modal-source-url');
-  sourceNameEl.textContent = selectedJob.source;
-  sourceUrlEl.href = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
+  const targetUrl = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
+  sourceUrlEl.href = targetUrl;
+  try {
+    const host = new URL(targetUrl).hostname.replace('www.', '');
+    sourceNameEl.textContent = `${selectedJob.source} • ${host}`;
+  } catch(e) {
+    sourceNameEl.textContent = selectedJob.source;
+  }
 
   // Requirements List
   const reqsUl = document.getElementById('modal-reqs');
