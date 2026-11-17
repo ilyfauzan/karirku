@@ -63,7 +63,7 @@ const server = http.createServer((req, res) => {
       userStatus: tracking[j.id] || 'None'
     }));
 
-    const { q, category, type, workMode } = parsedUrl.query;
+    const { q, category, type, workMode, source } = parsedUrl.query;
 
     if (q) {
       const query = q.toLowerCase();
@@ -85,6 +85,10 @@ const server = http.createServer((req, res) => {
 
     if (workMode && workMode !== 'All') {
       jobs = jobs.filter(j => j.workMode.toLowerCase().includes(workMode.toLowerCase()));
+    }
+
+    if (source && source !== 'All') {
+      jobs = jobs.filter(j => (j.source || '').toLowerCase().includes(source.toLowerCase()));
     }
 
     res.writeHead(200, { 'Content-Type': 'application/json' });

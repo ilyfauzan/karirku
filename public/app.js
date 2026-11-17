@@ -14,6 +14,7 @@ const filterCategory = document.getElementById('filter-category');
 const filterType = document.getElementById('filter-type');
 const filterWorkMode = document.getElementById('filter-workmode');
 const filterUserStatus = document.getElementById('filter-user-status');
+const filterSource = document.getElementById('filter-source');
 const btnResetFilters = document.getElementById('btn-reset-filters');
 
 const btnSync = document.getElementById('btn-sync');
@@ -66,6 +67,7 @@ async function loadJobs() {
     if (filterCategory.value !== 'All') params.append('category', filterCategory.value);
     if (filterType.value !== 'All') params.append('type', filterType.value);
     if (filterWorkMode.value !== 'All') params.append('workMode', filterWorkMode.value);
+    if (filterSource && filterSource.value !== 'All') params.append('source', filterSource.value);
 
     const res = await fetch(`/api/jobs?${params.toString()}`);
     const data = await res.json();
@@ -89,6 +91,16 @@ async function loadJobs() {
   }
 }
 
+function getSourceBadgeClass(src) {
+  const s = (src || '').toLowerCase();
+  if (s.includes('instagram')) return 'badge-instagram';
+  if (s.includes('facebook')) return 'badge-facebook';
+  if (s.includes('linkedin')) return 'badge-linkedin';
+  if (s.includes('bumn') || s.includes('magenta')) return 'badge-bumn';
+  if (s.includes('kampus')) return 'badge-km';
+  return 'badge-source';
+}
+
 function renderJobs(jobs) {
   feedCount.textContent = `${jobs.length} Ditemukan`;
 
@@ -103,6 +115,7 @@ function renderJobs(jobs) {
     const isIntern = job.type.toLowerCase().includes('magang') || job.type.toLowerCase().includes('intern');
     const badgeTypeClass = isIntern ? 'badge-intern' : 'badge-fresh';
     const matchScore = matchScores[job.id];
+    const sourceClass = getSourceBadgeClass(job.source);
 
     // Format deadline
     const deadlineStr = job.deadline ? `Batas: ${job.deadline}` : 'Segera Ditutup';
@@ -116,7 +129,8 @@ function renderJobs(jobs) {
           <div class="card-tags">
             <span class="badge ${badgeTypeClass}">${job.type}</span>
             <span class="badge badge-mode">${job.workMode}</span>
-            <span class="badge badge-source">${job.source}</span>
+            <span class="badge ${sourceClass}">${job.source}</span>
+            ${job.posterImage ? `<span class="badge badge-has-poster">📷 Poster Visual</span>` : ''}
             ${matchScore ? `<span class="badge badge-match">${matchScore}% Cocok</span>` : ''}
             ${job.userStatus && job.userStatus !== 'None' ? `<span class="user-status-pill status-${job.userStatus}">${translateStatus(job.userStatus)}</span>` : ''}
           </div>
@@ -173,6 +187,16 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-salary').textContent = selectedJob.salary || 'Sesuai Standar';
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Tidak ada deskripsi rinci.';
+
+  // Poster Image Preview
+  const posterWrap = document.getElementById('modal-poster-wrap');
+  const posterImg = document.getElementById('modal-poster-img');
+  if (selectedJob.posterImage) {
+    posterImg.src = selectedJob.posterImage;
+    posterWrap.style.display = 'block';
+  } else {
+    posterWrap.style.display = 'none';
+  }
 
   // Source Verification Link
   const sourceNameEl = document.getElementById('modal-source-name');
@@ -380,6 +404,7 @@ filterCategory.addEventListener('change', loadJobs);
 filterType.addEventListener('change', loadJobs);
 filterWorkMode.addEventListener('change', loadJobs);
 filterUserStatus.addEventListener('change', loadJobs);
+if (filterSource) filterSource.addEventListener('change', loadJobs);
 
 btnResetFilters.addEventListener('click', () => {
   searchInput.value = '';
@@ -388,6 +413,7 @@ btnResetFilters.addEventListener('click', () => {
   filterType.value = 'All';
   filterWorkMode.value = 'All';
   filterUserStatus.value = 'All';
+  if (filterSource) filterSource.value = 'All';
   loadJobs();
 });
 

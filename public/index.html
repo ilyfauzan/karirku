@@ -104,6 +104,17 @@
             <option value="Interview">Tahap Interview</option>
           </select>
         </div>
+
+        <div class="filter-col">
+          <label>Sumber / Platform</label>
+          <select id="filter-source" class="select-control">
+            <option value="All">Semua Platform</option>
+            <option value="Instagram">Instagram Poster</option>
+            <option value="Facebook">Facebook Groups</option>
+            <option value="LinkedIn">LinkedIn Jobs</option>
+            <option value="Kampus Merdeka">Kampus Merdeka / BUMN</option>
+          </select>
+        </div>
       </div>
     </section>
 
@@ -197,6 +208,12 @@
       </div>
 
       <div class="modal-body">
+        <!-- Poster / Banner Preview (If from IG / FB) -->
+        <div id="modal-poster-wrap" class="modal-poster-container" style="display: none;">
+          <img id="modal-poster-img" src="" alt="Poster Lowongan" class="modal-poster-img">
+          <span class="poster-caption">Materi Visual / Poster Publikasi</span>
+        </div>
+
         <h3>Deskripsi Pekerjaan</h3>
         <p id="modal-desc" class="modal-desc"></p>
 
