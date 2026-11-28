@@ -50,9 +50,17 @@ function cleanPostCaption(caption, postUrl, posterImage, account) {
     company = compMatch[1].split(',')[0].split('(')[0].trim();
   }
 
+  // Format judul agar singkat, padat, dan scannable (Anti-Slop)
   let title = firstLine;
-  if (title.length > 80) {
-    title = title.substring(0, 77) + '...';
+  title = title.replace(/\.\.\.$/, '');
+  title = title.replace(/,\s*(?:Info Terbaru|Dibuka Mulai|Rekrutmen|Terbuka|Total).*$/i, '');
+  title = title.replace(/\([^)]*$/i, ''); // buang kurung gantung
+  title = title.replace(/\s*\((?:Total|Info|Terbuka|Min\.|Group|Per|SMA|D3|S1)[^)]*\)/gi, '');
+  title = title.replace(/\s*\|.*$/i, '');
+  title = title.replace(/,\s*$/, '').trim();
+
+  if (title.length > 55) {
+    title = title.substring(0, 52).trim() + '...';
   }
 
   // Tautan pendaftaran resmi
