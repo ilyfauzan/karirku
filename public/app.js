@@ -50,6 +50,7 @@ function getShortSource(src) {
   if (!src) return 'Web';
   const s = src.toLowerCase();
   if (s.includes('instagram')) return 'Instagram';
+  if (s.includes('telegram')) return 'Telegram';
   if (s.includes('facebook')) return 'Facebook';
   if (s.includes('twitter') || s.includes('x /')) return 'Twitter / X';
   if (s.includes('jobstreet')) return 'Jobstreet';
@@ -118,11 +119,26 @@ function applyFilters() {
         case 'instagram':
           if (!src.includes('instagram')) return false;
           break;
+        case 'telegram':
+          if (!src.includes('telegram')) return false;
+          break;
+        case 'facebook':
+          if (!src.includes('facebook')) return false;
+          break;
+        case 'twitter':
+          if (!src.includes('twitter') && !src.includes('worksfess')) return false;
+          break;
         case 'jobstreet':
           if (!src.includes('jobstreet')) return false;
           break;
         case 'glints':
           if (!src.includes('glints')) return false;
+          break;
+        case 'kalibrr':
+          if (!src.includes('kalibrr') && !src.includes('dealls')) return false;
+          break;
+        case 'linkedin':
+          if (!src.includes('linkedin')) return false;
           break;
         case 'it':
           if (!cat.includes('technology') && !cat.includes('it')) return false;
