@@ -16,16 +16,29 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// Akun yang difokuskan untuk lowongan kerja / magang / rekrutmen nyata
-const LOKER_KEYWORDS = [
-  'loker', 'magang', 'career', 'karir', 'recruitment', 'bumn', 'kemnaker', 'cpns',
-  'internship', 'astra', 'pertamina', 'paragon', 'unilever', 'mayora', 'pama',
-  'freshgrad', 'garudafood', 'kitalulus', 'glints', 'kalibrr'
+// Kata kunci wajib agar postingan dianggap sah sebagai Lowongan, Magang, Pelatihan, atau Tes
+const CAREER_KEYWORDS = [
+  'loker', 'lowongan', 'magang', 'internship', 'intern', 'hiring',
+  'rekrutmen', 'recruitment', 'pelatihan', 'sertifikasi', 'try out',
+  'tryout', 'skd', 'cpns', 'bumn', 'trainee', 'engineer', 'officer',
+  'analyst', 'staff', 'developer', 'designer', 'operator', 'asisten',
+  'karyawan', 'open recruitment', 'walk in interview'
 ];
 
-function isLokerAccount(handle) {
-  const h = handle.toLowerCase();
-  return LOKER_KEYWORDS.some(kw => h.includes(kw));
+const BLOCKED_JUNK = [
+  'edited', 'and', 'maganginfo_', 'hai, sobat',
+  'sebelum klik apply', 'lets connect', 'judulnya kerja',
+  'sehat-sehat yang lagi', 'kata mutiara', 'quotes', 'meme'
+];
+
+function isLegitCareerPost(title, desc) {
+  const combined = `${title} ${desc}`.toLowerCase();
+  
+  // Tolak postingan basa-basi atau potongan kata
+  if (BLOCKED_JUNK.some(b => combined.includes(b))) return false;
+
+  // Wajib berkaitan dengan loker, magang, pelatihan, atau tes
+  return CAREER_KEYWORDS.some(kw => combined.includes(kw));
 }
 
 function cleanPostCaption(caption, postUrl, posterImage, account) {
@@ -223,7 +236,13 @@ async function scrapeAllFollowingFeeds() {
               account
             );
 
-            console.log(`[OK] @${account} -> "${parsed.title}"`);
+            // Validasi filter ketat: Hanya simpan jika benar-benar info loker, magang, pelatihan, atau tes
+            if (!isLegitCareerPost(parsed.title, parsed.description)) {
+              console.log(`[SKIP JUNK/NON-CAREER] @${account} -> "${parsed.title}"`);
+              continue;
+            }
+
+            console.log(`[OK TERVERIFIKASI] @${account} -> "${parsed.title}"`);
             scrapedList.push(parsed);
 
           } catch (postErr) {
