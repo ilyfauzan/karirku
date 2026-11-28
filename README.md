@@ -1,69 +1,58 @@
-# Karirku — Agregator Loker & Magang Fresh Graduate
+# Karirku
 
-Aplikasi web agregator otomatis yang mengumpulkan, menyaring, dan menyajikan lowongan kerja khusus **Fresh Graduate & Magang (Internship)** dari berbagai sumber (Telegram, Instagram Karir, dan Portal Web) dalam satu tempat.
+Agregator lowongan magang dan *fresh graduate* yang mengumpulkan data dari berbagai platform (LinkedIn, portal karir, media sosial) ke dalam satu dashboard bersih tanpa distraksi.
 
-Dibangun dengan prinsip **[Anti-Slop](https://github.com/miqdadbadjuber/Anti-Slop)**: desain fungsional, padat informasi, bebas dari gimmick visual generik, dan fokus mempermudah pencarian kerja.
+Masalah yang diselesaikan sederhana: info lowongan awal karir di Indonesia tercecer di banyak tempat dengan format berantakan. Karirku menyisir sumber-sumber tersebut, membuang spam, dan menyajikan tautan langsung ke halaman pendaftaran resmi.
 
----
+UI dan copywriting dirancang mengikuti panduan [Anti-Slop](https://github.com/miqdadbadjuber/anti-slop): minim teks berulang, bebas gimmick visual, dan langsung ke inti informasi.
 
-## 🚀 Fitur Utama
+## Fitur
 
-1. **Mesin Pengumpul Otomatis (Crawler & AI Extractor)**
-   - Menyisir postingan dari channel Telegram publik (`@magangfreshgrad`, `@lokertechid`, `@infolokerid`), akun Instagram karir BUMN/Kemdikbud, dan portal web.
-   - Dilengkapi *Anti-Spam Filter* untuk membuang iklan seminar berbayar, promosi bimbel, atau paid promote.
-   - Mengekstrak data penting secara otomatis: Posisi, Nama Perusahaan, Tipe (Magang/Fresh Grad), Sistem Kerja (WFH/WFO/Hybrid), Kualifikasi, Deadline, serta Link/Email pendaftaran.
+- **Agregasi Multi-Platform**: Menarik lowongan aktif dari LinkedIn Guest API, portal karir, dan kurasi komunitas.
+- **Tautan Langsung (Direct URL)**: Setiap kartu mengarah ke postingan spesifik lowongan, bukan homepage portal.
+- **Filter Cepat**: Pemilahan berdasarkan tipe (Magang vs Fresh Grad), sistem kerja (Remote/WFH, Hybrid, WFO), bidang kerja, dan status lamaran.
+- **Pencocokan Profil**: Perhitungan skor relevansi (%) berbasis keahlian atau jurusan pengguna terhadap kualifikasi lowongan.
+- **Pelacak Lamaran**: Penyimpanan status lokal (*Tersimpan*, *Sudah Dilamar*, *Interview*).
+- **Template Cold Email**: Draf pengantar email singkat yang disesuaikan dengan posisi target.
 
-2. **Pencarian Cepat & Multi-Filter**
-   - Filter berdasarkan Kategori Bidang (Teknologi/IT, Desain, Marketing, Perbankan/Keuangan, Administrasi/HR).
-   - Filter Tipe (Magang vs Fresh Graduate) dan Model Kerja (WFH, WFO, Hybrid).
+## Menjalankan Proyek
 
-3. **CV & Skill Matcher (Pencocokan Kualifikasi)**
-   - Masukkan jurusan atau keahlian Anda (misal: *React, Figma, Excel, Akuntansi*).
-   - Sistem akan menghitung persentase kecocokan (% Match) untuk setiap lowongan dan mengurutkan yang paling cocok ke urutan teratas.
+Kebutuhan: Node.js (v18 ke atas).
 
-4. **Pelacak Status Lamaran (Job Tracker)**
-   - Tandai status lamaran Anda secara lokal: *Tersimpan*, *Sudah Dilamar*, *Interview*, *Diterima*, atau *Belum Berhasil*.
+```bash
+# Jalankan server lokal
+npm start
+```
 
-5. **Generator Draf Email Lamaran (Cold Email)**
-   - Menghasilkan draf email pengantar profesional yang siap disalin untuk melamar via email HRD.
+Buka `http://localhost:3000` di browser. Proyek menggunakan modul bawaan Node.js tanpa dependensi framework berat.
 
----
+## Pipeline Pengambilan Data
 
-## 🛠️ Cara Menjalankan
+1. `engine/fetch-real-jobs.js`: Mengambil lowongan aktif dari LinkedIn Guest API berdasarkan kata kunci posisi entry-level dan internship di Indonesia.
+2. `engine/live-scraper.js`: Normalisasi teks, pembersihan entitas HTML, dan ekstraksi kualifikasi.
+3. `data/jobs.json`: Penyimpanan lokal untuk lowongan terverifikasi (hanya menyimpan entri yang memiliki URL postingan langsung).
 
-1. Buka terminal di folder proyek ini (`c:\PROJECT_FAUZAN\karirku`).
-2. Jalankan perintah:
-   ```bash
-   npm start
-   ```
-3. Buka browser dan kunjungi:
-   ```
-   http://localhost:3000
-   ```
+Untuk memperbarui data lowongan secara manual:
 
----
+```bash
+node engine/fetch-real-jobs.js
+```
 
-## 📂 Struktur Proyek
+## Struktur Direktori
 
 ```
 karirku/
 ├── data/
-│   ├── channels.json   # Daftar target channel Telegram, akun IG, dan portal
-│   ├── jobs.json       # Database lowongan yang tersimpan & ter-update
-│   └── tracking.json   # Status pelacakan lamaran pengguna
+│   ├── channels.json       # Daftar sumber dan channel yang dipantau
+│   ├── jobs.json           # Database lowongan aktif
+│   └── tracking.json       # Data status lamaran lokal pengguna
 ├── engine/
-│   ├── ai-extractor.js # Filter spam & parser cerdas untuk poster/teks mentah
-│   └── crawler.js      # Background worker sinkronisasi data dari sumber
+│   ├── fetch-real-jobs.js  # Script crawler utama lowongan terverifikasi
+│   ├── live-scraper.js     # Parser dan pembersih teks
+│   └── crawler.js          # Modul sinkronisasi background
 ├── public/
-│   ├── index.html      # Tampilan utama web dashboard
-│   ├── styles.css      # Styling rapi, responsif, kontras tinggi (Anti-Slop)
-│   └── app.js          # Logika filter, pencocokan CV, dan interaksi UI
-├── server.js           # Server HTTP & REST API lokal (cepat & ringan)
-└── package.json
+│   ├── index.html          # Markup antarmuka utama
+│   ├── styles.css          # Desain minimalis tanpa framework berat
+│   └── app.js              # State filter, pencocokan profil, dan modal detail
+└── server.js               # HTTP server & REST API lokal
 ```
-
----
-
-## ⚙️ Menambah Sumber Pantauan Baru
-
-Cukup edit file `data/channels.json` untuk menambahkan username Telegram atau target website yang ingin dipantau oleh crawler.
