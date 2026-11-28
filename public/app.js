@@ -16,9 +16,6 @@ const btnResetFilters = document.getElementById('btn-reset-filters');
 const filterPillsContainer = document.getElementById('filter-pills');
 
 const btnSync = document.getElementById('btn-sync');
-const crawlerDrawer = document.getElementById('crawler-drawer');
-const crawlerLogs = document.getElementById('crawler-logs');
-const btnCloseDrawer = document.getElementById('btn-close-drawer');
 
 // Modals
 const jobModal = document.getElementById('job-modal');
@@ -310,39 +307,25 @@ modalTrackSelect.addEventListener('change', async (e) => {
   }
 });
 
-// Sync Crawler Trigger
+// Sync Crawler Trigger (Quiet, minimal Anti-Slop flow)
 btnSync.addEventListener('click', async () => {
-  crawlerDrawer.classList.add('open');
-  crawlerLogs.innerHTML = `<div>[${new Date().toLocaleTimeString('id-ID')}] Memeriksa pembaruan portal & medsos...</div>`;
-
+  const span = btnSync.querySelector('span');
   btnSync.disabled = true;
-  btnSync.querySelector('span').textContent = 'Memindai...';
+  span.textContent = 'Memperbarui...';
 
   try {
     const res = await fetch('/api/sync', { method: 'POST' });
-    const result = await res.json();
-
-    for (const line of result.logs || []) {
-      const div = document.createElement('div');
-      div.textContent = line;
-      crawlerLogs.appendChild(div);
-      crawlerLogs.scrollTop = crawlerLogs.scrollHeight;
-      await new Promise(r => setTimeout(r, 100));
-    }
-
+    await res.json();
     await loadJobs();
+    span.textContent = '✓ Diperbarui';
   } catch (err) {
-    const errDiv = document.createElement('div');
-    errDiv.textContent = `[ERROR] Gagal sinkronisasi: ${err.message}`;
-    crawlerLogs.appendChild(errDiv);
+    span.textContent = 'Gagal';
   } finally {
-    btnSync.disabled = false;
-    btnSync.querySelector('span').textContent = 'Sinkronkan';
+    setTimeout(() => {
+      btnSync.disabled = false;
+      span.textContent = 'Sinkronkan';
+    }, 2000);
   }
-});
-
-btnCloseDrawer.addEventListener('click', () => {
-  crawlerDrawer.classList.remove('open');
 });
 
 // Quick Pill Filtering

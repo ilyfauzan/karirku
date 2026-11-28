@@ -209,17 +209,30 @@ async function runLiveScraper() {
   }
 
   if (allScraped.length > 0) {
-    // Deduplicate by title + company
+    // Read existing jobs first to never wipe them out
+    let currentJobs = [];
+    try {
+      currentJobs = JSON.parse(fs.readFileSync(JOBS_FILE, 'utf-8'));
+    } catch (e) {
+      currentJobs = [];
+    }
+
     const uniqueMap = new Map();
+    // Add existing jobs first
+    for (const job of currentJobs) {
+      const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
+      uniqueMap.set(key, job);
+    }
+    // Merge newly scraped jobs
     for (const job of allScraped) {
-      const key = `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
+      const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
       if (!uniqueMap.has(key)) {
         uniqueMap.set(key, job);
       }
     }
 
     const finalJobs = Array.from(uniqueMap.values());
-    console.log(`-> Menyimpan ${finalJobs.length} data lowongan ASLI ke ${JOBS_FILE}...`);
+    console.log(`-> Menyimpan ${finalJobs.length} data lowongan ASLI (merged) ke ${JOBS_FILE}...`);
     fs.writeFileSync(JOBS_FILE, JSON.stringify(finalJobs, null, 2), 'utf-8');
     console.log('=== SELESAI! DATA ASLI BERHASIL DISIMPAN ===');
   } else {
