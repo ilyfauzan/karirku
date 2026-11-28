@@ -1,0 +1,274 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const JOBS_FILE = path.join(__dirname, '../data/jobs.json');
+const USER_DATA_DIR = path.join(process.env.LOCALAPPDATA || 'C:\\temp', 'Karirku_IG_Profile');
+const FOLLOWING_FILE = path.join(__dirname, 'following.json');
+const SESSION_ID = '23884669438%3AKgUTTaya8iQ1BN%3A29%3AAYmh3TOufa7ziB9g3uk1t7n31MSUfAiUDS11nZ0Xeg';
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Akun yang difokuskan untuk lowongan kerja / magang / rekrutmen nyata
+const LOKER_KEYWORDS = [
+  'loker', 'magang', 'career', 'karir', 'recruitment', 'bumn', 'kemnaker', 'cpns',
+  'internship', 'astra', 'pertamina', 'paragon', 'unilever', 'mayora', 'pama',
+  'freshgrad', 'garudafood', 'kitalulus', 'glints', 'kalibrr'
+];
+
+function isLokerAccount(handle) {
+  const h = handle.toLowerCase();
+  return LOKER_KEYWORDS.some(kw => h.includes(kw));
+}
+
+function cleanPostCaption(caption, postUrl, posterImage, account) {
+  const lines = caption.split('\n').map(l => l.trim()).filter(Boolean);
+  
+  let contentLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.toLowerCase() === account.toLowerCase() || l.match(/^[0-9]+[dwmhy]$/) || l.includes('and jobsid.co')) {
+      continue;
+    }
+    contentLines.push(l);
+  }
+
+  const mainText = contentLines.join('\n') || caption;
+  let firstLine = contentLines[0] || lines[0] || `Lowongan Kerja @${account}`;
+
+  firstLine = firstLine.replace(/^#Lowongan\s+/i, '').replace(/#\w+/g, '').replace(/^[\*•\-\s]+/, '').trim();
+
+  // Ekstrak nama perusahaan
+  let company = `@${account} (Instagram Partner)`;
+  const compMatch = firstLine.match(/(PT\s+[A-Za-z0-9\s&()]+|Kementerian\s+[A-Za-z0-9\s&()]+|BUMN\s+[A-Za-z0-9\s&()]+|Bank\s+[A-Za-z0-9\s&()]+|RS\s+[A-Za-z0-9\s&()]+)/i);
+  if (compMatch) {
+    company = compMatch[1].split(',')[0].split('(')[0].trim();
+  }
+
+  // Ringkas judul
+  let title = firstLine;
+  title = title.replace(/\.\.\.$/, '');
+  title = title.replace(/,\s*(?:Info Terbaru|Dibuka Mulai|Rekrutmen|Terbuka|Total).*$/i, '');
+  title = title.replace(/\([^)]*$/i, '');
+  title = title.replace(/\s*\((?:Total|Info|Terbuka|Min\.|Group|Per|SMA|D3|S1)[^)]*\)/gi, '');
+  title = title.replace(/\s*\|.*$/i, '');
+  title = title.replace(/,\s*$/, '').trim();
+
+  if (title.length > 55) {
+    title = title.substring(0, 52).trim() + '...';
+  }
+
+  // Apply url
+  let applyUrl = postUrl;
+  const linkMatch = mainText.match(/(https?:\/\/[^\s]+)/i);
+  if (linkMatch && !linkMatch[1].includes('instagram.com')) {
+    applyUrl = linkMatch[1];
+  }
+
+  const reqs = [];
+  const eduMatch = mainText.match(/(SMA\/SMK|SMA|SMK|D3|S1|S2|Fresh Graduate|Semua Jurusan)/gi);
+  if (eduMatch) {
+    reqs.push(`Kualifikasi: ${Array.from(new Set(eduMatch)).join(', ')}`);
+  }
+  reqs.push('Persyaratan & info lengkap tertera pada poster resmi');
+  reqs.push(`Tautan pendaftaran: ${applyUrl}`);
+
+  const lowerText = mainText.toLowerCase();
+  let type = 'Fresh Graduate';
+  if (lowerText.includes('magang') || lowerText.includes('intern') || account.includes('magang')) {
+    type = 'Magang (Internship)';
+  } else if (lowerText.includes('cpns') || lowerText.includes('bumn') || account.includes('bumn')) {
+    type = 'BUMN / Instansi';
+  }
+
+  let category = 'Technology & Business';
+  if (lowerText.includes('cpns') || lowerText.includes('kementerian') || lowerText.includes('bumn')) {
+    category = 'Operasional & Bisnis';
+  } else if (lowerText.includes('coding') || lowerText.includes('developer') || lowerText.includes('tech') || lowerText.includes('it')) {
+    category = 'Technology & IT';
+  } else if (lowerText.includes('desain') || lowerText.includes('design') || lowerText.includes('creative')) {
+    category = 'Design & Creative';
+  }
+
+  return {
+    id: 'ig-' + Math.random().toString(36).substring(2, 9),
+    title: title || `Lowongan Kerja @${account}`,
+    company: company,
+    category: category,
+    type: type,
+    workMode: 'WFO / Hybrid',
+    location: 'Indonesia (Lihat Pamflet)',
+    salary: 'Kompetitif (Standar Industri)',
+    deadline: 'Lihat Detail Poster',
+    postedAt: new Date().toISOString(),
+    postedTime: 'Postingan Terkini',
+    source: `Instagram: @${account}`,
+    sourceUrl: postUrl,
+    posterImage: posterImage || '',
+    description: contentLines.slice(0, 3).join(' ') || mainText.substring(0, 240),
+    requirements: reqs,
+    applyUrl: applyUrl,
+    applyEmail: '',
+    status: 'Available'
+  };
+}
+
+async function scrapeAllFollowingFeeds() {
+  console.log('=== SCRAPER MULTI-AKUN INSTAGRAM FOLLOWING ===');
+
+  let followingList = [];
+  try {
+    followingList = JSON.parse(fs.readFileSync(FOLLOWING_FILE, 'utf-8'));
+  } catch (e) {
+    followingList = ['instalowongan'];
+  }
+
+  // Filter akun yang relevan dengan loker & magang
+  const prioritized = followingList.filter(isLokerAccount);
+  const remaining = followingList.filter(a => !isLokerAccount(a));
+  const targetAccounts = Array.from(new Set(['instalowongan', ...prioritized, ...remaining])).slice(0, 15);
+
+  console.log(`Menargetkan ${targetAccounts.length} akun loker prioritas:`);
+  console.log(targetAccounts);
+
+  const browser = await puppeteer.launch({
+    executablePath: CHROME_PATH,
+    headless: false,
+    userDataDir: USER_DATA_DIR,
+    args: ['--no-first-run', '--disable-extensions']
+  });
+
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+
+  await page.setCookie({
+    name: 'sessionid',
+    value: SESSION_ID,
+    domain: '.instagram.com',
+    path: '/',
+    httpOnly: true,
+    secure: true
+  });
+
+  const scrapedList = [];
+
+  try {
+    for (const account of targetAccounts) {
+      console.log(`\n--> Buka feed @${account}...`);
+      try {
+        await page.goto(`https://www.instagram.com/${account}/`, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        await sleep(3000);
+
+        // Ambil 3 postingan teratas per akun
+        const posts = await page.evaluate(() => {
+          const anchors = Array.from(document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]'));
+          const seen = new Set();
+          const items = [];
+          for (const a of anchors) {
+            const rawHref = a.getAttribute('href') || '';
+            const match = rawHref.match(/\/(?:p|reel)\/([a-zA-Z0-9_-]+)/);
+            if (match && !seen.has(match[1])) {
+              seen.add(match[1]);
+              const img = a.querySelector('img');
+              items.push({
+                url: `https://www.instagram.com/p/${match[1]}/`,
+                imgSrc: img ? img.getAttribute('src') : '',
+                alt: img ? (img.getAttribute('alt') || '') : ''
+              });
+              if (items.length >= 3) break;
+            }
+          }
+          return items;
+        });
+
+        console.log(`Ditemukan ${posts.length} postingan dari @${account}`);
+
+        for (const p of posts) {
+          try {
+            await page.goto(p.url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+            await sleep(2500);
+
+            const postData = await page.evaluate(() => {
+              const IG_NOISE = ['terms of use', 'privacy policy', 'never miss a post', 'sign up', 'log in'];
+              const candidates = Array.from(document.querySelectorAll('span, div[dir="auto"], h1'))
+                .map(el => el.innerText ? el.innerText.trim() : '')
+                .filter(t => t.length > 25);
+
+              let caption = '';
+              for (const t of candidates) {
+                const lower = t.toLowerCase();
+                if (!IG_NOISE.some(n => lower.includes(n))) {
+                  caption = t;
+                  break;
+                }
+              }
+
+              const mainImg = document.querySelector('article img[style*="object-fit"], article img');
+              const fullImg = mainImg ? mainImg.getAttribute('src') : '';
+
+              return { caption, fullImg };
+            });
+
+            const parsed = cleanPostCaption(
+              postData.caption || p.alt,
+              p.url,
+              postData.fullImg || p.imgSrc,
+              account
+            );
+
+            console.log(`[OK] @${account} -> "${parsed.title}"`);
+            scrapedList.push(parsed);
+
+          } catch (postErr) {
+            console.log(`Gagal memuat post ${p.url}: ${postErr.message}`);
+          }
+        }
+
+      } catch (accErr) {
+        console.log(`Gagal memuat akun @${account}: ${accErr.message}`);
+      }
+    }
+
+    if (scrapedList.length > 0) {
+      console.log(`\nTOTAL POSTINGAN TERKUMPUL: ${scrapedList.length}`);
+
+      let currentJobs = [];
+      try {
+        currentJobs = JSON.parse(fs.readFileSync(JOBS_FILE, 'utf-8'));
+      } catch (e) {
+        currentJobs = [];
+      }
+
+      const nonIg = currentJobs.filter(j => !j.id.startsWith('ig-'));
+      // Merge by sourceUrl
+      const map = new Map();
+      for (const item of scrapedList) {
+        map.set(item.sourceUrl, item);
+      }
+      for (const item of nonIg) {
+        if (!map.has(item.sourceUrl)) {
+          map.set(item.sourceUrl, item);
+        }
+      }
+
+      const finalJobs = Array.from(map.values());
+      fs.writeFileSync(JOBS_FILE, JSON.stringify(finalJobs, null, 2), 'utf-8');
+      console.log(`Database diperbarui: ${finalJobs.length} lowongan total.`);
+    }
+
+  } catch (err) {
+    console.error('Fatal scraping error:', err);
+  } finally {
+    await browser.close();
+    console.log('=== SELESAI ===');
+  }
+}
+
+scrapeAllFollowingFeeds();
