@@ -14,36 +14,106 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// Filter ketat: Pastikan HANYA info loker, magang, rekrutmen resmi.
-// Buang sponsor bimbel cpns, jualan buku, endorse, dan motivasi.
 const BLOCKED_WORDS = [
   'bimbel', 'aptaschool', 'buku cpns', 'tryout', 'to cpns',
   'promo', 'diskon', 'skd', 'skb', 'berbayar', 'jasa joki',
-  'giveaway', 'paid promote', 'pp ', 'endorse'
+  'giveaway', 'paid promote', 'endorse'
 ];
 
-const ALLOWED_KEYWORDS = [
-  'lowongan', 'loker', 'recruitment', 'rekrutmen', 'hiring',
-  'open recruitment', 'magang', 'internship', 'intern', 'career',
-  'karir', 'walk in interview', 'bumn', 'kemenhut', 'pertamina',
-  'pt ', 'cv ', 'kualifikasi', 'persyaratan', 'posisi'
-];
-
-function isLegitimateLoker(text) {
-  if (!text) return false;
-  const lower = text.toLowerCase();
-
-  // Jika mengandung kata-kata promosi / bimbel -> Tolak
-  for (const block of BLOCKED_WORDS) {
-    if (lower.includes(block)) return false;
+function cleanPostCaption(caption, postUrl, posterImage, account) {
+  // Jika caption diawali nama akun atau username, buang bagian header akunnya
+  let text = caption;
+  // Contoh format: "instalowongan\n2d\n#Lowongan..." atau "instalowongan and jobsid.co..."
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  
+  // Cari baris pertama yang memuat info lowongan sebenarnya (misal ada '#Lowongan', 'PT', 'Kementerian', 'Open', dsb)
+  let contentLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    // Lewati baris nama akun atau waktu seperti "2d", "1w", "instalowongan"
+    if (l.toLowerCase() === account.toLowerCase() || l.match(/^[0-9]+[dwmhy]$/) || l.includes('and jobsid.co')) {
+      continue;
+    }
+    contentLines.push(l);
   }
 
-  // Harus mengandung setidaknya satu kata kunci loker
-  return ALLOWED_KEYWORDS.some(kw => lower.includes(kw));
+  const mainText = contentLines.join('\n');
+  let firstLine = contentLines[0] || lines[0] || `Lowongan Kerja @${account}`;
+
+  // Bersihkan hashtag dan prefix #Lowongan
+  firstLine = firstLine.replace(/^#Lowongan\s+/i, '').replace(/#\w+/g, '').replace(/^[\*•\-\s]+/, '').trim();
+
+  // Ekstrak nama instansi / perusahaan
+  let company = `@${account} (Instagram Partner)`;
+  const compMatch = firstLine.match(/(PT\s+[A-Za-z0-9\s&()]+|Kementerian\s+[A-Za-z0-9\s&()]+|BUMN\s+[A-Za-z0-9\s&()]+|Bank\s+[A-Za-z0-9\s&()]+|RS\s+[A-Za-z0-9\s&()]+)/i);
+  if (compMatch) {
+    company = compMatch[1].split(',')[0].split('(')[0].trim();
+  }
+
+  let title = firstLine;
+  if (title.length > 80) {
+    title = title.substring(0, 77) + '...';
+  }
+
+  // Tautan pendaftaran resmi
+  let applyUrl = postUrl;
+  const linkMatch = mainText.match(/(https?:\/\/[^\s]+)/i);
+  if (linkMatch && !linkMatch[1].includes('instagram.com')) {
+    applyUrl = linkMatch[1];
+  }
+
+  // Kualifikasi pendidikan
+  const reqs = [];
+  const eduMatch = mainText.match(/(SMA\/SMK|SMA|SMK|D3|S1|S2|Fresh Graduate|Semua Jurusan)/gi);
+  if (eduMatch) {
+    reqs.push(`Kualifikasi Pendidikan: ${Array.from(new Set(eduMatch)).join(', ')}`);
+  }
+  reqs.push('Kualifikasi lengkap & tatacara melamar tertera pada poster postingan');
+  reqs.push(`Pendaftaran resmi: ${applyUrl}`);
+
+  // Tipe & Kategori
+  const lowerText = mainText.toLowerCase();
+  let type = 'Fresh Graduate';
+  if (lowerText.includes('magang') || lowerText.includes('intern')) {
+    type = 'Magang (Internship)';
+  } else if (lowerText.includes('cpns') || lowerText.includes('bumn')) {
+    type = 'BUMN / Instansi';
+  }
+
+  let category = 'Technology & Business';
+  if (lowerText.includes('cpns') || lowerText.includes('kementerian') || lowerText.includes('bumn')) {
+    category = 'Operasional & Bisnis';
+  } else if (lowerText.includes('desain') || lowerText.includes('design') || lowerText.includes('creative')) {
+    category = 'Design & Creative';
+  }
+
+  const description = contentLines.slice(0, 3).join(' ') || mainText.substring(0, 240);
+
+  return {
+    id: 'ig-' + Math.random().toString(36).substring(2, 9),
+    title: title || `Lowongan Kerja @${account}`,
+    company: company,
+    category: category,
+    type: type,
+    workMode: 'WFO / Hybrid',
+    location: 'Indonesia (Lihat Detail Poster)',
+    salary: 'Kompetitif (Standar Industri)',
+    deadline: 'Lihat Detail Poster',
+    postedAt: new Date().toISOString(),
+    postedTime: 'Postingan Terkini',
+    source: `Instagram: @${account}`,
+    sourceUrl: postUrl,
+    posterImage: posterImage || '',
+    description: description.substring(0, 280),
+    requirements: reqs,
+    applyUrl: applyUrl,
+    applyEmail: '',
+    status: 'Available'
+  };
 }
 
-async function scrapeInstagram() {
-  console.log('=== MEMULAI ROBOT SCRAPER INSTAGRAM (STRICT LOKER ONLY) ===');
+async function scrapeInstagramDetail() {
+  console.log('=== SCRAPER INSTAGRAM: MEMBACA CAPTION POSTINGAN SEBENARNYA ===');
 
   const browser = await puppeteer.launch({
     executablePath: CHROME_PATH,
@@ -56,94 +126,124 @@ async function scrapeInstagram() {
   await page.setViewport({ width: 1280, height: 800 });
 
   try {
-    const targets = ['instalowongan', 'magangupdate'];
+    const targets = ['instalowongan'];
     const scrapedList = [];
 
     for (const account of targets) {
       console.log(`--> Membuka feed profil: https://www.instagram.com/${account}/`);
       await page.goto(`https://www.instagram.com/${account}/`, { waitUntil: 'domcontentloaded', timeout: 40000 });
-      await sleep(5000);
+      await sleep(4000);
 
-      // Ambil postingan dari feed profil
-      const posts = await page.evaluate((accountName) => {
-        const results = [];
+      const postUrls = await page.evaluate(() => {
         const anchors = Array.from(document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]'));
         const seen = new Set();
+        const urls = [];
 
         for (const a of anchors) {
           const rawHref = a.getAttribute('href');
           if (!rawHref) continue;
-
-          // Jangan ambil postingan kolaborasi pihak luar bimbel
           if (rawHref.includes('aptaschool') || rawHref.includes('bimbel')) continue;
 
           const match = rawHref.match(/\/(?:p|reel)\/([a-zA-Z0-9_-]+)/);
           if (match && !seen.has(match[1])) {
             seen.add(match[1]);
-            const postUrl = `https://www.instagram.com/p/${match[1]}/`;
             const img = a.querySelector('img');
-            const imgSrc = img ? img.getAttribute('src') : '';
-            const altText = img ? (img.getAttribute('alt') || '') : '';
-            results.push({ postUrl, imgSrc, altText, account: accountName });
+            urls.push({
+              url: `https://www.instagram.com/p/${match[1]}/`,
+              imgSrc: img ? img.getAttribute('src') : ''
+            });
           }
         }
-        return results;
-      }, account);
+        return urls;
+      });
 
-      console.log(`Ditemukan ${posts.length} kandidat postingan dari @${account}`);
+      console.log(`Ditemukan ${postUrls.length} postingan di feed @${account}`);
 
-      // Filter ketat hanya untuk lowongan yang valid
-      for (const p of posts) {
-        // Cek apakah ada indikasi non-loker
-        let cleanTitle = p.altText.replace(/^Photo by .*? on .*?\./i, '').replace(/May be an image of.*/i, '').trim();
-        
-        // Buang altText yang jelas-jelas bimbel atau endorse
-        if (p.altText && !isLegitimateLoker(p.altText) && BLOCKED_WORDS.some(b => p.altText.toLowerCase().includes(b))) {
-          console.log(`[SKIP BLOCKED] Bukan loker: ${p.altText.substring(0, 50)}`);
-          continue;
+      for (let i = 0; i < Math.min(6, postUrls.length); i++) {
+        const item = postUrls[i];
+        console.log(`\n[${i + 1}/6] Membuka postingan: ${item.url}`);
+
+        try {
+          await page.goto(item.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+          await sleep(3500);
+
+          const postData = await page.evaluate(() => {
+            const IG_NOISE = [
+              'terms of use',
+              'privacy policy',
+              'never miss a post',
+              'sign up',
+              'log in',
+              'more posts from',
+              'contact uploading',
+              'meta ©'
+            ];
+
+            const candidates = Array.from(document.querySelectorAll('span, div[dir="auto"], h1'))
+              .map(el => el.innerText ? el.innerText.trim() : '')
+              .filter(t => t.length > 25);
+
+            let caption = '';
+            for (const t of candidates) {
+              const lower = t.toLowerCase();
+              const isNoise = IG_NOISE.some(n => lower.includes(n));
+              // Caption harus memiliki panjang > 40 dan memuat hashtag atau kata kunci loker
+              if (!isNoise && (lower.includes('#lowongan') || lower.includes('pt ') || lower.includes('loker') || lower.includes('kementerian') || lower.includes('posisi') || lower.includes('kualifikasi'))) {
+                caption = t;
+                break;
+              }
+            }
+
+            // Fallback jika tidak ada hashtag #lowongan
+            if (!caption) {
+              for (const t of candidates) {
+                const lower = t.toLowerCase();
+                const isNoise = IG_NOISE.some(n => lower.includes(n));
+                if (!isNoise && t.length > 50 && !t.startsWith('instalowongan\nand')) {
+                  caption = t;
+                  break;
+                }
+              }
+            }
+
+            const mainImg = document.querySelector('article img[style*="object-fit"], article img');
+            const fullImg = mainImg ? mainImg.getAttribute('src') : '';
+
+            return { caption, fullImg };
+          });
+
+          if (!postData.caption) {
+            console.log(`-> Caption spesifik tidak ditemukan, dilewati.`);
+            continue;
+          }
+
+          const isBlocked = BLOCKED_WORDS.some(w => postData.caption.toLowerCase().includes(w));
+          if (isBlocked) {
+            console.log(`-> Dilewati (Terdeteksi promosi/bimbel non-loker).`);
+            continue;
+          }
+
+          const parsedJob = cleanPostCaption(
+            postData.caption,
+            item.url,
+            postData.fullImg || item.imgSrc,
+            account
+          );
+
+          console.log(`-> Judul Asli: "${parsedJob.title}"`);
+          console.log(`-> Perusahaan: "${parsedJob.company}"`);
+          console.log(`-> Apply Link: "${parsedJob.applyUrl}"`);
+
+          scrapedList.push(parsedJob);
+
+        } catch (postErr) {
+          console.error(`Gagal membaca postingan ${item.url}:`, postErr.message);
         }
-
-        if (!cleanTitle || cleanTitle.length < 5) {
-          cleanTitle = `Lowongan Kerja Resmi @${p.account}`;
-        }
-        if (cleanTitle.length > 70) {
-          cleanTitle = cleanTitle.substring(0, 68) + '...';
-        }
-
-        console.log(`[AKSEPTED] Menambahkan loker: ${cleanTitle} (${p.postUrl})`);
-
-        scrapedList.push({
-          id: 'ig-' + Math.random().toString(36).substring(2, 9),
-          title: cleanTitle,
-          company: `@${p.account} (Instagram Partner)`,
-          category: 'Technology & IT',
-          type: 'Magang / Fresh Graduate',
-          workMode: 'WFO / Hybrid',
-          location: 'Indonesia (Lihat Detail Poster)',
-          salary: 'Kompetitif (Standar Industri)',
-          deadline: 'Lihat Detail Poster',
-          postedAt: new Date().toISOString(),
-          postedTime: 'Postingan Terkini',
-          source: `Instagram: @${p.account}`,
-          sourceUrl: p.postUrl,
-          posterImage: p.imgSrc || '',
-          description: `Pamflet lowongan kerja resmi dari feed @${p.account}. Syarat, kualifikasi, dan tatacara pendaftaran tertera pada gambar poster.`,
-          requirements: [
-            'Informasi kualifikasi dan berkas tercantum pada gambar poster',
-            'Tautan postingan Instagram 100% asli dan langsung membuka ke pengumuman resmi',
-            'Pendaftaran resmi mengikuti instruksi di postingan @' + p.account
-          ],
-          applyUrl: p.postUrl,
-          applyEmail: '',
-          status: 'Available'
-        });
-
-        if (scrapedList.length >= 6) break; // Batasi agar hanya yang paling baru dan penting
       }
     }
 
     if (scrapedList.length > 0) {
-      console.log(`Sukses mengumpulkan ${scrapedList.length} loker Instagram terverifikasi!`);
+      console.log(`\nSukses mengumpulkan ${scrapedList.length} postingan Instagram dengan detail LENGKAP!`);
 
       let currentJobs = [];
       try {
@@ -152,31 +252,18 @@ async function scrapeInstagram() {
         currentJobs = [];
       }
 
-      // Merge: Instagram jobs ditaruh paling atas
-      const map = new Map();
-      for (const item of scrapedList) {
-        map.set(item.sourceUrl, item);
-      }
-      for (const item of currentJobs) {
-        if (!map.has(item.sourceUrl)) {
-          map.set(item.sourceUrl, item);
-        }
-      }
-
-      const finalMerged = Array.from(map.values());
-      fs.writeFileSync(JOBS_FILE, JSON.stringify(finalMerged, null, 2), 'utf-8');
-      console.log(`Database diperbarui: Total ${finalMerged.length} lowongan aktif.`);
-    } else {
-      console.log('Tidak ada postingan yang lolos filter ketat.');
+      const nonIgJobs = currentJobs.filter(j => !j.id.startsWith('ig-'));
+      const finalJobs = [...scrapedList, ...nonIgJobs];
+      fs.writeFileSync(JOBS_FILE, JSON.stringify(finalJobs, null, 2), 'utf-8');
+      console.log(`Database tersimpan: Total ${finalJobs.length} lowongan siap ditampilkan.`);
     }
 
-  } catch(err) {
-    console.error('Error saat scraping Instagram:', err.message);
+  } catch (err) {
+    console.error('Scraping error:', err.message);
   } finally {
-    console.log('Menutup browser scraper...');
     await browser.close();
     console.log('=== SELESAI ===');
   }
 }
 
-scrapeInstagram();
+scrapeInstagramDetail();
