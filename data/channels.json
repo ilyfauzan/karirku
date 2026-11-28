@@ -1,20 +1,10 @@
 {
-  "total_ecosystem_sources": 16,
-  "instagram_targets": [
-    { "handle": "@magangupdate", "name": "Magang Update ID", "focus": "Poster Magang Startup & FMCG" },
-    { "handle": "@bumn_karir", "name": "BUMN Career Track", "focus": "Poster Rekrutmen Bersama & MAGENTA" },
-    { "handle": "@infoloker.jabodetabek", "name": "Loker Jabodetabek", "focus": "Lowongan Fresh Graduate Regional" },
-    { "handle": "@karirgram", "name": "Karirgram Media", "focus": "Poster Kreatif & Video Editor" },
-    { "handle": "@kemnaker", "name": "Kemnaker RI Resmi", "focus": "MagangHub Nasional" }
-  ],
-  "facebook_groups": [
-    { "name": "Komunitas Loker Fresh Graduate Indonesia", "members": "120k Anggota" },
-    { "name": "Bursa Loker BUMN & Swasta Nasional", "members": "85k Anggota" },
-    { "name": "Komunitas Programmer & IT Loker Indonesia", "members": "65k Anggota" }
-  ],
-  "twitter_x_communities": [
-    { "handle": "@worksfess", "name": "Menfess Karir & Loker Indonesia" },
-    { "handle": "@hrdbacot", "name": "HR & Career Community Forum" }
+  "total_ecosystem_sources": 10,
+  "social_media": [
+    { "platform": "Instagram", "handle": "@instalowongan", "name": "Info Lowongan Kerja", "focus": "Poster Lowongan Kerja & BUMN Harian", "status": "Live Automated Scraper" },
+    { "platform": "Instagram", "handle": "@magangupdate", "name": "Magang Update ID", "focus": "Poster Magang Startup & FMCG", "status": "Live Automated Scraper" },
+    { "platform": "Instagram", "handle": "@bumn_karir", "name": "BUMN Career Track", "focus": "Poster Rekrutmen Bersama & MAGENTA", "status": "Target Follow" },
+    { "platform": "Instagram", "handle": "@kemnaker", "name": "Kemnaker RI Resmi", "focus": "MagangHub & Lowongan Resmi", "status": "Target Follow" }
   ],
   "web_portals": [
     { "name": "LinkedIn Jobs Indonesia", "status": "Live Guest API" },

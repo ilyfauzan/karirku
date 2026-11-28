@@ -50,9 +50,6 @@ function getShortSource(src) {
   if (!src) return 'Web';
   const s = src.toLowerCase();
   if (s.includes('instagram')) return 'Instagram';
-  if (s.includes('telegram')) return 'Telegram';
-  if (s.includes('facebook')) return 'Facebook';
-  if (s.includes('twitter') || s.includes('x /')) return 'Twitter / X';
   if (s.includes('jobstreet')) return 'Jobstreet';
   if (s.includes('glints')) return 'Glints';
   if (s.includes('kalibrr')) return 'Kalibrr';
@@ -118,15 +115,6 @@ function applyFilters() {
           break;
         case 'instagram':
           if (!src.includes('instagram')) return false;
-          break;
-        case 'telegram':
-          if (!src.includes('telegram')) return false;
-          break;
-        case 'facebook':
-          if (!src.includes('facebook')) return false;
-          break;
-        case 'twitter':
-          if (!src.includes('twitter') && !src.includes('worksfess')) return false;
           break;
         case 'jobstreet':
           if (!src.includes('jobstreet')) return false;
