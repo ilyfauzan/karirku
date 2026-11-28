@@ -14,5 +14,8 @@
     "anti-slop"
   ],
   "author": "Fauzan",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "puppeteer-core": "^25.19.0"
+  }
 }
