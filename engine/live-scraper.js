@@ -218,12 +218,12 @@ async function runLiveScraper() {
     }
 
     const uniqueMap = new Map();
-    // Add existing jobs first
+    // 1. Preserve existing jobs first (especially Instagram & curated jobs)
     for (const job of currentJobs) {
       const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
       uniqueMap.set(key, job);
     }
-    // Merge newly scraped jobs
+    // 2. Merge newly scraped jobs
     for (const job of allScraped) {
       const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
       if (!uniqueMap.has(key)) {

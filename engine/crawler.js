@@ -19,13 +19,14 @@ function saveJobs(jobs) {
 
 async function runCrawlerSync() {
   const logs = [];
-  logs.push(`[${new Date().toLocaleTimeString('id-ID')}] Menghubungkan ke Guest API LinkedIn Indonesia...`);
+  logs.push(`[${new Date().toLocaleTimeString('id-ID')}] Memeriksa pembaruan lowongan live...`);
   
   try {
+    // Jalankan live scraper dengan proteksi mempertahankan seluruh lowongan Instagram & database yang sudah ada
     await runLiveScraper();
     const updatedJobs = readJobs();
-    logs.push(`[LIVE] Sukses menyedot lowongan asli dari LinkedIn Jobs Indonesia.`);
-    logs.push(`[INFO] Total ${updatedJobs.length} lowongan aktif terverifikasi saat ini.`);
+    logs.push(`[LIVE] Sukses menyinkronkan data lowongan terverifikasi.`);
+    logs.push(`[INFO] Total ${updatedJobs.length} lowongan aktif saat ini.`);
     return {
       success: true,
       totalJobs: updatedJobs.length,
