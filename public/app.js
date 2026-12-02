@@ -1,4 +1,4 @@
-﻿// State
+// State
 let allJobs = [];
 let filteredJobs = [];
 let matchScores = {};
@@ -562,15 +562,17 @@ if (filterPillsContainer) {
 // Search Listeners (Local instant + Real-time remote fetch)
 let searchDebounce;
 let liveSearchDebounce;
+let searchSeq = 0;
 
 async function triggerLiveSearch(query, attempt = 0) {
   query = (query || '').trim();
   if (!query || query.length < 3) return;
   const qKey = normQ(query);
+  const mySeq = attempt === 0 ? ++searchSeq : searchSeq;
+  const startedAt = Date.now();
   liveSearching++;
 
-  const hasResultsAlready = liveMatchesByQuery.has(qKey) && liveMatchesByQuery.get(qKey).size > 0;
-  if (attempt === 0 && !hasResultsAlready) {
+  if (attempt === 0) {
     setSearchLoading(true, `Mencari "${query}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
   } else if (!isSearchLoading) {
     feedCount.textContent = `${filteredJobs.length} lowongan • memuat portal...`;
@@ -615,7 +617,15 @@ async function triggerLiveSearch(query, attempt = 0) {
       if (isSearchLoading) keepBlockingLoader = true;
     }
   } finally {
+    // Keep loading bar visible briefly so cached searches still give clear visual feedback
+    if (attempt === 0 && mySeq === searchSeq) {
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 350) await new Promise(r => setTimeout(r, 350 - elapsed));
+    }
+
     liveSearching = Math.max(0, liveSearching - 1);
+    if (mySeq !== searchSeq) return;
+
     const cur = normQ(searchInput.value);
     const stillOnQuery = (cur === qKey || cur === '');
 
@@ -632,27 +642,22 @@ async function triggerLiveSearch(query, attempt = 0) {
       }
       setTimeout(() => {
         const now = normQ(searchInput.value);
-        if (now === qKey || now === '') triggerLiveSearch(query, attempt + 1);
+        if (mySeq === searchSeq && (now === qKey || now === '')) triggerLiveSearch(query, attempt + 1);
       }, retryLater);
     }
   }
 }
 searchInput.addEventListener('input', () => {
   const val = searchInput.value.trim();
-  btnClearSearch.style.display = val ? 'block' : 'none';
+  btnClearSearch.style.display = val ? 'inline-flex' : 'none';
   clearTimeout(searchDebounce);
   clearTimeout(liveSearchDebounce);
 
   if (val.length >= 3) {
-    const qKey = normQ(val);
-    if (liveMatchesByQuery.has(qKey) && liveMatchesByQuery.get(qKey).size > 0) {
-      setSearchLoading(false);
-      searchDebounce = setTimeout(applyFilters, 150);
-    } else {
-      setSearchLoading(true, `Mencari "${val}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
-    }
-    liveSearchDebounce = setTimeout(() => triggerLiveSearch(val), 600);
+    setSearchLoading(true, `Mencari "${val}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
+    liveSearchDebounce = setTimeout(() => triggerLiveSearch(val), 550);
   } else {
+    searchSeq++;
     setSearchLoading(false);
     searchDebounce = setTimeout(applyFilters, 150);
   }
