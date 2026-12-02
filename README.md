@@ -1,3 +1,13 @@
+---
+title: Karirku
+emoji: 💼
+colorFrom: red
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Karirku
 
 Agregator lowongan magang dan *fresh graduate* yang mengumpulkan data dari berbagai platform (LinkedIn, portal karir, media sosial) ke dalam satu dashboard bersih tanpa distraksi.

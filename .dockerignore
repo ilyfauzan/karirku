@@ -5,3 +5,4 @@ sessions
 *.log
 HANDOFF.md
 DEPLOY-NIAGAHOSTER.md
+.agent/

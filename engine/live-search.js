@@ -528,8 +528,19 @@ async function searchKalibrrApi(term) {
 const chromePending = new Set();
 let chromeQueue = Promise.resolve();
 
+function capMap(map, maxSize) {
+  while (map.size > maxSize) {
+    const oldestKey = map.keys().next().value;
+    map.delete(oldestKey);
+  }
+}
+
+function stripInternal(jobs) {
+  return (jobs || []).map(({ _fullText, _dlId, _term, ...pub }) => pub);
+}
+
 function searchChromePortals(terms, cacheKey, onComplete, ctx) {
-  if (chromePending.has(cacheKey)) return;
+  if (chromePending.has(cacheKey) || chromePending.size >= 6) return;
   chromePending.add(cacheKey);
   isChromeSearching = true;
 
@@ -583,10 +594,13 @@ async function searchJobsLive(query, onPortalComplete) {
   const cacheKey = cleanQuery.toLowerCase();
   const lastFetched = queryCache.get(cacheKey);
   if (lastFetched && Date.now() - lastFetched < 2 * 60 * 1000) {
-    const cachedJobs = sortByRelevance(searchResultsCache.get(cacheKey) || []);
+    const cachedJobs = stripInternal(sortByRelevance(searchResultsCache.get(cacheKey) || []));
     return { query: cleanQuery, cached: true, addedCount: 0, liveJobs: cachedJobs, chromeSearching: chromePending.has(cacheKey) };
   }
   queryCache.set(cacheKey, Date.now());
+  capMap(queryCache, 50);
+  capMap(searchResultsCache, 50);
+  capMap(liTermCache, 100);
 
   const ctx = buildContext(cleanQuery);
   // Portals don't understand degree names ("sistem informasi" -> 0 results), so also search job-role terms of the major
@@ -640,7 +654,7 @@ async function searchJobsLive(query, onPortalComplete) {
   return {
     query: cleanQuery,
     addedCount: newlyAdded.length,
-    liveJobs: sortByRelevance(searchResultsCache.get(cacheKey) || newlyAdded),
+    liveJobs: stripInternal(sortByRelevance(searchResultsCache.get(cacheKey) || newlyAdded)),
     chromeSearching: chromePending.has(cacheKey)
   };
 }

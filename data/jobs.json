@@ -5794,5 +5794,49 @@
     "applyUrl": "https://id.jobstreet.com/id/job/96200167",
     "applyEmail": "",
     "status": "Available"
+  },
+  {
+    "id": "js-96239353",
+    "title": "Staff HRD",
+    "company": "PT Perintis Jaya Internasional",
+    "category": "Administration & HR",
+    "type": "Fresh Graduate",
+    "workMode": "WFO / Hybrid",
+    "location": "Denpasar, Bali",
+    "salary": "Rp 3.000.000 – Rp 4.500.000 per month",
+    "deadline": "Pendaftaran Masih Dibuka",
+    "postedAt": "2026-12-02T12:46:56.721Z",
+    "postedTime": "Baru diposting",
+    "source": "Jobstreet Indonesia",
+    "sourceUrl": "https://id.jobstreet.com/id/job/96239353",
+    "description": "Lowongan aktif untuk posisi Staff HRD di PT Perintis Jaya Internasional.",
+    "requirements": [
+      "Detail kualifikasi tersedia pada halaman resmi Jobstreet"
+    ],
+    "applyUrl": "https://id.jobstreet.com/id/job/96239353",
+    "applyEmail": "",
+    "status": "Available"
+  },
+  {
+    "id": "js-96258123",
+    "title": "Travel Document Officer",
+    "company": "PT Visi Citra Wisata",
+    "category": "Technology & IT",
+    "type": "Fresh Graduate",
+    "workMode": "WFO / Hybrid",
+    "location": "Jakarta Utara, Jakarta Raya",
+    "salary": "Rp 6.500.000 – Rp 8.000.000 per month",
+    "deadline": "Pendaftaran Masih Dibuka",
+    "postedAt": "2026-12-02T13:31:27.865Z",
+    "postedTime": "Baru diposting",
+    "source": "Jobstreet Indonesia",
+    "sourceUrl": "https://id.jobstreet.com/id/job/96258123",
+    "description": "Lowongan aktif untuk posisi Travel Document Officer di PT Visi Citra Wisata.",
+    "requirements": [
+      "Detail kualifikasi tersedia pada halaman resmi Jobstreet"
+    ],
+    "applyUrl": "https://id.jobstreet.com/id/job/96258123",
+    "applyEmail": "",
+    "status": "Available"
   }
 ]

@@ -40,6 +40,27 @@ const matchActiveBanner = document.getElementById('match-active-banner');
 const matchKeywordsLabel = document.getElementById('match-keywords-label');
 const btnResetMatch = document.getElementById('btn-reset-match');
 
+// Escape HTML to prevent DOM XSS from external scraped job data
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Allow only safe http/https URLs
+function safeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '#';
+  try {
+    const u = new URL(raw.trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '#';
+  } catch (e) {
+    return '#';
+  }
+}
+
 // Generate 2-letter Initials for Company Avatar
 function getCompanyInitials(name) {
   if (!name) return 'CO';
@@ -303,22 +324,23 @@ function renderJobs(jobs) {
   const pageJobs = jobs.slice(start, start + PAGE_SIZE);
 
   jobGrid.innerHTML = pageJobs.map(job => {
-    const isIntern = job.type.toLowerCase().includes('magang') || job.type.toLowerCase().includes('intern');
+    const isIntern = (job.type || '').toLowerCase().includes('magang') || (job.type || '').toLowerCase().includes('intern');
     const typeLabel = isIntern ? 'Magang' : 'Fresh Grad';
     const typeClass = isIntern ? 'tag-blue' : 'tag-gray';
-    const initials = getCompanyInitials(job.company);
-    const shortSource = getShortSource(job.source);
-    const matchScore = matchScores[job.id];
-    const cleanLoc = job.location ? job.location.split('/')[0].trim() : 'Indonesia';
-    const mode = job.workMode ? job.workMode.split('/')[0].trim() : '';
+    const initials = escapeHtml(getCompanyInitials(job.company));
+    const shortSource = escapeHtml(getShortSource(job.source));
+    const matchScore = Number(matchScores[job.id]) || 0;
+    const cleanLoc = escapeHtml(job.location ? job.location.split('/')[0].trim() : 'Indonesia');
+    const mode = escapeHtml(job.workMode ? job.workMode.split('/')[0].trim() : '');
     const selected = selectedJob && selectedJob.id === job.id ? ' selected' : '';
+    const safeId = escapeHtml(job.id);
 
     return `
-      <article class="job-item${selected}" data-id="${job.id}" onclick="openJobDetail('${job.id}')">
+      <article class="job-item${selected}" data-id="${safeId}">
         <div class="company-avatar">${initials}</div>
         <div class="job-main">
-          <h3 class="job-title">${job.title}</h3>
-          <div class="job-company-name">${job.company}</div>
+          <h3 class="job-title">${escapeHtml(job.title)}</h3>
+          <div class="job-company-name">${escapeHtml(job.company)}</div>
           <div class="job-tags">
             <span class="tag ${typeClass}">${typeLabel}</span>
             <span class="tag tag-outline">${cleanLoc}</span>
@@ -401,7 +423,13 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-mode').textContent = selectedJob.workMode || 'Onsite';
   document.getElementById('modal-avatar').textContent = getCompanyInitials(selectedJob.company);
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Deskripsi lengkap tersedia di halaman sumber.';
-  document.getElementById('modal-reqs').innerHTML = (selectedJob.requirements || []).map(r => '<li>' + r + '</li>').join('');
+  const reqListEl = document.getElementById('modal-reqs');
+  reqListEl.textContent = '';
+  (selectedJob.requirements || []).forEach(r => {
+    const li = document.createElement('li');
+    li.textContent = String(r);
+    reqListEl.appendChild(li);
+  });
   jobModal.classList.remove('is-empty');
   jobModal.querySelector('.modal-card').scrollTop = 0;
   document.querySelectorAll('.job-item').forEach(el => el.classList.toggle('selected', el.dataset.id === jobId));
@@ -409,8 +437,9 @@ window.openJobDetail = function(jobId) {
   // Poster Image Preview (clean)
   const posterWrap = document.getElementById('modal-poster-wrap');
   const posterImg = document.getElementById('modal-poster-img');
-  if (selectedJob.posterImage) {
-    posterImg.src = selectedJob.posterImage;
+  const safePoster = safeUrl(selectedJob.posterImage);
+  if (safePoster !== '#') {
+    posterImg.src = safePoster;
     posterWrap.style.display = 'block';
   } else {
     posterWrap.style.display = 'none';
@@ -419,7 +448,7 @@ window.openJobDetail = function(jobId) {
   // Source Row Link
   const sourceNameEl = document.getElementById('modal-source-name');
   const sourceUrlEl = document.getElementById('modal-source-url');
-  const targetUrl = selectedJob.sourceUrl || selectedJob.applyUrl || '#';
+  const targetUrl = safeUrl(selectedJob.sourceUrl || selectedJob.applyUrl);
   sourceUrlEl.href = targetUrl;
   try {
     const host = new URL(targetUrl).hostname.replace('www.', '');
@@ -429,8 +458,8 @@ window.openJobDetail = function(jobId) {
   }
 
   // Apply Action Button
-  btnModalApply.href = selectedJob.applyUrl || selectedJob.sourceUrl || '#';
-  if (selectedJob.applyEmail) {
+  btnModalApply.href = safeUrl(selectedJob.applyUrl || selectedJob.sourceUrl);
+  if (selectedJob.applyEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(selectedJob.applyEmail)) {
     btnModalApply.textContent = `Kirim Lamaran ke ${selectedJob.applyEmail} ↗`;
     btnModalApply.href = `mailto:${selectedJob.applyEmail}?subject=${encodeURIComponent(`Lamaran: ${selectedJob.title} - [Nama Anda]`)}`;
   } else {
@@ -440,6 +469,14 @@ window.openJobDetail = function(jobId) {
   jobModal.style.display = 'flex';
   if (window.innerWidth < 1024) document.body.style.overflow = 'hidden';
 };
+
+// Delegated click listener for job cards (avoids inline onclick XSS vector)
+jobGrid.addEventListener('click', (e) => {
+  const card = e.target.closest('.job-item');
+  if (card && card.dataset.id) {
+    window.openJobDetail(card.dataset.id);
+  }
+});
 
 // Sync Crawler Trigger (Quiet, minimal Anti-Slop flow)
 btnSync.addEventListener('click', async () => {

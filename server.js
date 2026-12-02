@@ -2,11 +2,90 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
-const { runCrawlerSync, triggerInstagramScrape, getSyncStatus, readJobs, saveJobs } = require('./engine/crawler');
+const { runCrawlerSync, triggerInstagramScrape, getSyncStatus, readJobs } = require('./engine/crawler');
 const { searchJobsLive } = require('./engine/live-search');
 
 const JOBS_FILE = path.join(__dirname, 'data/jobs.json');
+const PORT = process.env.PORT || 3000;
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const MAX_BODY_BYTES = 16 * 1024; // 16 KB
+const MAX_SSE_CLIENTS = 100;
+
 const sseClients = new Set();
+const rateBuckets = new Map(); // "bucket:ip" -> { count, resetAt }
+
+const ALLOWED_ORIGINS = new Set([
+  'https://karirku.online',
+  'https://www.karirku.online',
+  'https://karirku-production.up.railway.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
+]);
+
+function getClientIp(req) {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.length > 0) {
+    return xff.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(ip, bucket, limit, windowMs) {
+  const now = Date.now();
+  const key = `${bucket}:${ip}`;
+  const entry = rateBuckets.get(key);
+  if (!entry || now > entry.resetAt) {
+    if (rateBuckets.size > 2000) rateBuckets.clear();
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count++;
+  return true;
+}
+
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8') || '{}'));
+      } catch (e) {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function setSecurityHeaders(req, res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  );
+
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+}
 
 function broadcastJobsUpdated(reason = 'sync') {
   const payload = JSON.stringify({
@@ -24,28 +103,6 @@ function broadcastJobsUpdated(reason = 'sync') {
   }
 }
 
-const PORT = process.env.PORT || 3000;
-const PUBLIC_DIR = path.join(__dirname, 'public');
-const CHANNELS_FILE = path.join(__dirname, 'data/channels.json');
-const TRACKING_FILE = path.join(__dirname, 'data/tracking.json');
-
-// Ensure tracking file exists
-if (!fs.existsSync(TRACKING_FILE)) {
-  fs.writeFileSync(TRACKING_FILE, JSON.stringify({}, null, 2), 'utf-8');
-}
-
-function getTrackingData() {
-  try {
-    return JSON.parse(fs.readFileSync(TRACKING_FILE, 'utf-8'));
-  } catch (e) {
-    return {};
-  }
-}
-
-function saveTrackingData(data) {
-  fs.writeFileSync(TRACKING_FILE, JSON.stringify(data, null, 2), 'utf-8');
-}
-
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -58,13 +115,11 @@ const MIME_TYPES = {
 
 const server = http.createServer((req, res) => {
   const parsedUrl = url.parse(req.url, true);
-  const pathname = parsedUrl.pathname;
+  const pathname = parsedUrl.pathname || '/';
   const method = req.method;
+  const ip = getClientIp(req);
 
-  // Set CORS headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  setSecurityHeaders(req, res);
 
   if (method === 'OPTIONS') {
     res.writeHead(204);
@@ -85,23 +140,15 @@ const server = http.createServer((req, res) => {
     }
 
     let jobs = readJobs();
-    const tracking = getTrackingData();
-
-    // Attach tracking status to each job
-    jobs = jobs.map(j => ({
-      ...j,
-      userStatus: tracking[j.id] || 'None'
-    }));
-
     const { q, category, type, workMode, source } = parsedUrl.query;
 
-    if (q) {
-      const query = q.toLowerCase();
-      jobs = jobs.filter(j => 
-        j.title.toLowerCase().includes(query) ||
-        j.company.toLowerCase().includes(query) ||
-        j.location.toLowerCase().includes(query) ||
-        (j.requirements && j.requirements.some(r => r.toLowerCase().includes(query)))
+    if (typeof q === 'string' && q.trim()) {
+      const query = q.trim().slice(0, 80).toLowerCase();
+      jobs = jobs.filter(j =>
+        (j.title || '').toLowerCase().includes(query) ||
+        (j.company || '').toLowerCase().includes(query) ||
+        (j.location || '').toLowerCase().includes(query) ||
+        (Array.isArray(j.requirements) && j.requirements.some(r => String(r).toLowerCase().includes(query)))
       );
     }
 
@@ -114,11 +161,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (workMode && workMode !== 'All') {
-      jobs = jobs.filter(j => j.workMode.toLowerCase().includes(workMode.toLowerCase()));
+      jobs = jobs.filter(j => (j.workMode || '').toLowerCase().includes(String(workMode).toLowerCase()));
     }
 
     if (source && source !== 'All') {
-      jobs = jobs.filter(j => (j.source || '').toLowerCase().includes(source.toLowerCase()));
+      jobs = jobs.filter(j => (j.source || '').toLowerCase().includes(String(source).toLowerCase()));
     }
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -126,9 +173,15 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Real-time live search across external sources
+  // Real-time live search across external sources (rate-limited)
   if (pathname === '/api/search-live' && method === 'GET') {
-    const q = (parsedUrl.query.q || '').trim();
+    if (!checkRateLimit(ip, 'search', 25, 60 * 1000)) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Terlalu banyak pencarian. Coba lagi sebentar.' }));
+      return;
+    }
+
+    const q = String(parsedUrl.query.q || '').trim().slice(0, 80);
     if (q.length < 2) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ query: q, addedCount: 0, liveJobs: [] }));
@@ -142,14 +195,21 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(result));
       })
       .catch(err => {
+        console.error('[API /search-live ERR]', err.message);
         res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err.message }));
+        res.end(JSON.stringify({ error: 'Gagal mencari lowongan saat ini.' }));
       });
     return;
   }
 
-  // Real-time Server-Sent Events stream
+  // Real-time Server-Sent Events stream (bounded)
   if (pathname === '/api/events' && method === 'GET') {
+    if (sseClients.size >= MAX_SSE_CLIENTS) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Server sibuk' }));
+      return;
+    }
+
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -176,8 +236,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Trigger automated crawler (LinkedIn + Instagram real-time)
+  // Trigger automated crawler (rate-limited: max 2 per 5 min per IP)
   if (pathname === '/api/sync' && method === 'POST') {
+    if (!checkRateLimit(ip, 'sync', 2, 5 * 60 * 1000)) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Sinkronisasi baru saja dijalankan. Tunggu beberapa menit.' }));
+      return;
+    }
+
     runCrawlerSync({
       includeInstagram: true,
       onComplete: () => broadcastJobsUpdated('instagram-sync')
@@ -188,61 +254,33 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(result));
       })
       .catch(err => {
+        console.error('[API /sync ERR]', err.message);
         res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: err.message }));
+        res.end(JSON.stringify({ error: 'Gagal sinkronisasi data.' }));
       });
     return;
   }
 
-  // Get monitored channels & sources
-  if (pathname === '/api/channels' && method === 'GET') {
-    try {
-      const data = fs.readFileSync(CHANNELS_FILE, 'utf-8');
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(data);
-    } catch (e) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Gagal membaca daftar channel' }));
-    }
-    return;
-  }
-
-  // Update application tracking status
-  if (pathname === '/api/track' && method === 'POST') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', () => {
-      try {
-        const { jobId, status } = JSON.parse(body);
-        const tracking = getTrackingData();
-        tracking[jobId] = status;
-        saveTrackingData(tracking);
-
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, jobId, status }));
-      } catch (err) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Invalid payload' }));
-      }
-    });
-    return;
-  }
-
-  // CV / Skills Matcher
+  // CV / Skills Matcher (bounded body + rate-limited)
   if (pathname === '/api/match-cv' && method === 'POST') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', () => {
-      try {
-        const { userSkills, major } = JSON.parse(body);
+    if (!checkRateLimit(ip, 'match', 20, 60 * 1000)) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Terlalu banyak permintaan.' }));
+      return;
+    }
+
+    readJsonBody(req)
+      .then(payload => {
+        const userSkills = String(payload.userSkills || '').slice(0, 300);
+        const major = String(payload.major || '').slice(0, 150);
         const jobs = readJobs();
-        const skillTokens = (userSkills || '').toLowerCase().split(/[\s,]+/).filter(s => s.length > 2);
-        const majorTokens = (major || '').toLowerCase().split(/[\s,]+/).filter(s => s.length > 2);
+        const skillTokens = userSkills.toLowerCase().split(/[\s,]+/).filter(s => s.length > 2).slice(0, 25);
+        const majorTokens = major.toLowerCase().split(/[\s,]+/).filter(s => s.length > 2).slice(0, 15);
         const allUserTokens = [...new Set([...skillTokens, ...majorTokens])];
 
         const scoredJobs = jobs.map(job => {
           const reqText = (job.requirements || []).join(' ').toLowerCase();
-          const titleText = job.title.toLowerCase();
+          const titleText = (job.title || '').toLowerCase();
           const descText = (job.description || '').toLowerCase();
           const haystack = `${titleText} ${descText} ${reqText}`;
 
@@ -269,23 +307,53 @@ const server = http.createServer((req, res) => {
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ results: scoredJobs }));
-      } catch (e) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Invalid CV payload' }));
-      }
-    });
+      })
+      .catch(err => {
+        const code = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+        res.writeHead(code, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: code === 413 ? 'Payload terlalu besar' : 'Payload tidak valid' }));
+      });
     return;
   }
 
-  // Static file handler
-  let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+  // Block unknown /api/* routes cleanly
+  if (pathname.startsWith('/api/')) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Not Found' }));
+    return;
+  }
+
+  // Static file handler (strict Path Traversal protection)
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad Request');
+    return;
+  }
+
+  if (decodedPath.includes('\0')) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad Request');
+    return;
+  }
+
+  const relPath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^[/\\]+/, '');
+  const filePath = path.resolve(PUBLIC_DIR, relPath);
+
+  if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
   fs.readFile(filePath, (err, content) => {
     if (err) {
       if (err.code === 'ENOENT') {
-        // Fallback to index.html for SPA
         fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (err2, fallbackContent) => {
           if (err2) {
             res.writeHead(404, { 'Content-Type': 'text/plain' });

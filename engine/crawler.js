@@ -26,7 +26,9 @@ function readJobs() {
 }
 
 function saveJobs(jobs) {
-  fs.writeFileSync(JOBS_FILE, JSON.stringify(jobs, null, 2), 'utf-8');
+  const tmpFile = `${JOBS_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(jobs, null, 2), 'utf-8');
+  fs.renameSync(tmpFile, JOBS_FILE);
 }
 
 function triggerBackgroundScraper(key, onComplete) {
@@ -40,6 +42,13 @@ function triggerBackgroundScraper(key, onComplete) {
     stdio: 'pipe'
   });
 
+  const killTimer = setTimeout(() => {
+    if (entry.running) {
+      console.error(`[${key.toUpperCase()} TIMEOUT] Menghentikan scraper setelah 3 menit`);
+      child.kill('SIGTERM');
+    }
+  }, 3 * 60 * 1000);
+
   child.stdout.on('data', (chunk) => {
     const line = chunk.toString().trim();
     if (line) console.log(`[${key.toUpperCase()}] ${line}`);
@@ -51,12 +60,14 @@ function triggerBackgroundScraper(key, onComplete) {
   });
 
   child.on('close', () => {
+    clearTimeout(killTimer);
     entry.running = false;
     lastSyncAt = new Date().toISOString();
     if (typeof onComplete === 'function') onComplete();
   });
 
   child.on('error', () => {
+    clearTimeout(killTimer);
     entry.running = false;
   });
 
