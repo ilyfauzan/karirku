@@ -140,10 +140,12 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 .modal-card { position: relative; background: var(--card); border-radius: 20px; width: 100%; max-width: 640px; max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column; overflow: hidden; }
 .modal-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .modal-compact { max-width: 480px; }
-.modal-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--bg); font-size: 22px; line-height: 1; z-index: 5; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.modal-topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+.modal-topbar-title { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.modal-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 20px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .modal-close:hover { background: var(--line); }
-.modal-header { padding: 24px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
-.modal-header h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; padding-right: 44px; overflow-wrap: anywhere; }
+.modal-header { padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+.modal-header h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .modal-sub { font-size: 14px; color: var(--text-muted); margin-top: 6px; }
 .detail-head { display: flex; gap: 14px; align-items: center; }
 .modal-company { font-size: 14px; color: var(--text-muted); margin-top: 2px; }
@@ -176,7 +178,7 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 @media (min-width: 1024px) {
   #job-modal.detail-pane { display: block !important; position: sticky; top: 88px; inset: auto; top: 88px; background: none; padding: 0; z-index: 1; }
   #job-modal .modal-card { max-width: none; max-height: calc(100vh - 112px); border: 1px solid var(--line); border-radius: var(--radius); }
-  #job-modal .modal-close { display: none; }
+  #job-modal .modal-topbar-job { display: none; }
 }
 
 /* ---------- Responsive (Laptop, Tablet, Mobile, Small Phone) ---------- */
@@ -279,10 +281,11 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
     max-height: 92vh;
     max-height: 92dvh;
   }
-  .modal-close { top: 12px; right: 12px; }
+  .modal-topbar { padding: 12px 16px; }
+  .modal-close { width: 36px; height: 36px; }
   .modal-footer, .modal-footer-apply { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-  .modal-header { padding: 20px 16px 14px; }
-  .modal-header h2 { font-size: 18px; padding-right: 40px; }
+  .modal-header { padding: 16px 16px 12px; }
+  .modal-header h2 { font-size: 18px; }
   .modal-body { padding: 4px 16px 20px; }
   .modal-footer { padding: 12px 16px 14px; }
   .modal-footer-apply { padding: 10px 16px 14px; }

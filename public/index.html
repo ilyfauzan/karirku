@@ -138,7 +138,10 @@
     <!-- Jobstreet/Kalibrr-style detail pane (modal on mobile) -->
     <aside id="job-modal" class="modal-overlay detail-pane is-empty" style="display: none;" role="dialog" aria-modal="true" aria-label="Detail lowongan">
       <div class="modal-card">
-        <button id="btn-close-modal" class="modal-close" type="button" aria-label="Tutup detail">&times;</button>
+        <div class="modal-topbar modal-topbar-job">
+          <span class="modal-topbar-title">Detail Lowongan</span>
+          <button id="btn-close-modal" class="modal-close" type="button" aria-label="Tutup detail">&times;</button>
+        </div>
         <div class="detail-placeholder">Pilih lowongan untuk melihat detailnya</div>
 
         <div class="modal-scroll">
@@ -191,10 +194,12 @@
   <!-- Profile Match Modal -->
   <div id="match-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Cocokkan profil">
     <div class="modal-card modal-compact">
-      <button id="btn-close-match-modal" class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      <div class="modal-topbar">
+        <span class="modal-topbar-title">Cocokkan Profil</span>
+        <button id="btn-close-match-modal" class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
       <div class="modal-scroll">
         <div class="modal-header">
-          <h2>Cocokkan Profil</h2>
           <p class="modal-sub">Masukkan jurusan atau keahlian Anda untuk menghitung skor kesesuaian (%) pada setiap lowongan.</p>
         </div>
         <div class="modal-body">
