@@ -4,14 +4,21 @@ let filteredJobs = [];
 let matchScores = {};
 let selectedJob = null;
 let currentPillFilter = 'all';
+let currentPage = 1;
+const PAGE_SIZE = 12;
 
 // DOM Elements
 const jobGrid = document.getElementById('job-grid');
+const paginationEl = document.getElementById('pagination');
 const emptyState = document.getElementById('empty-state');
+const searchLoadingEl = document.getElementById('search-loading');
+const searchLoadingText = document.getElementById('search-loading-text');
 const feedCount = document.getElementById('feed-count');
 const searchInput = document.getElementById('search-input');
 const btnClearSearch = document.getElementById('btn-clear-search');
 const filterUserStatus = document.getElementById('filter-user-status');
+const filterCity = document.getElementById('filter-city');
+const filterMajor = document.getElementById('filter-major');
 const btnResetFilters = document.getElementById('btn-reset-filters');
 const filterPillsContainer = document.getElementById('filter-pills');
 
@@ -21,9 +28,6 @@ const btnSync = document.getElementById('btn-sync');
 const jobModal = document.getElementById('job-modal');
 const btnCloseModal = document.getElementById('btn-close-modal');
 const btnModalApply = document.getElementById('btn-modal-apply');
-const modalTrackSelect = document.getElementById('modal-track-select');
-const btnCopyEmail = document.getElementById('btn-copy-email');
-const emailTemplateText = document.getElementById('email-template-text');
 
 const matchModal = document.getElementById('match-modal');
 const btnMatchModal = document.getElementById('btn-match-modal');
@@ -66,6 +70,7 @@ async function loadJobs() {
     const res = await fetch('/api/jobs');
     const data = await res.json();
     allJobs = data.jobs || [];
+    mergeLiveStore();
     applyFilters();
   } catch (err) {
     console.error('Failed fetching jobs', err);
@@ -73,19 +78,131 @@ async function loadJobs() {
   }
 }
 
+const { MAJORS, BY_ID: MAJOR_BY_ID, findMajors, matchesKeyword } = window.KarirMajors;
+const { CITIES, CITY_BY_VALUE } = window.KarirCities || { CITIES: [], CITY_BY_VALUE: {} };
+
+// Isi dropdown kota seluruh Indonesia (dikelompokkan per provinsi/wilayah)
+(function populateCities() {
+  if (!filterCity || !CITIES.length) return;
+  let html = '<option value="All">Semua Kota</option>';
+  CITIES.forEach(group => {
+    html += `<optgroup label="${group.group}">` +
+      group.items.map(c => `<option value="${c.value}">${c.label}</option>`).join('') +
+      '</optgroup>';
+  });
+  filterCity.innerHTML = html;
+})();
+
+// Isi dropdown jurusan (dikelompokkan) dari katalog jurusan Indonesia
+(function populateMajors() {
+  if (!filterMajor) return;
+  const groups = new Map();
+  MAJORS.forEach(m => {
+    if (m.id === 'umum') return;
+    if (!groups.has(m.group)) groups.set(m.group, []);
+    groups.get(m.group).push(m);
+  });
+  let html = '<option value="All">Semua Jurusan</option>';
+  groups.forEach((list, name) => {
+    html += `<optgroup label="${name}">` + list.map(m => `<option value="${m.id}">${m.label}</option>`).join('') + '</optgroup>';
+  });
+  filterMajor.innerHTML = html;
+})();
+const liveMatchesByQuery = new Map();
+const liveStore = new Map(); // sourceUrl -> job (survives loadJobs() reloads)
+let liveSearching = 0;
+let isSearchLoading = false;
+const normQ = (s) => (s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+function setSearchLoading(active, text) {
+  isSearchLoading = active;
+  if (searchLoadingEl) searchLoadingEl.style.display = active ? 'flex' : 'none';
+  if (text && searchLoadingText) searchLoadingText.textContent = text;
+  if (active) {
+    jobGrid.innerHTML = '';
+    jobGrid.style.display = 'none';
+    if (paginationEl) { paginationEl.innerHTML = ''; paginationEl.style.display = 'none'; }
+    emptyState.style.display = 'none';
+    jobModal.classList.add('is-empty');
+    selectedJob = null;
+    feedCount.textContent = 'Mencari...';
+  } else {
+    jobGrid.style.display = '';
+    if (paginationEl) paginationEl.style.display = '';
+  }
+}
+
+function mergeLiveStore() {
+  if (liveStore.size === 0) return;
+  const idxByUrl = new Map();
+  allJobs.forEach((j, i) => { if (j.sourceUrl) idxByUrl.set(j.sourceUrl, i); });
+  const extra = [];
+  liveStore.forEach((job, url) => {
+    const idx = idxByUrl.get(url);
+    if (idx !== undefined) {
+      allJobs[idx] = { ...allJobs[idx], ...job };
+    } else {
+      extra.push(job);
+    }
+  });
+  if (extra.length) allJobs = [...extra, ...allJobs];
+}
+
 // Apply Client-Side Filtering
 function applyFilters() {
-  const query = searchInput.value.trim().toLowerCase();
-  const userStatus = filterUserStatus.value;
+  const query = normQ(searchInput.value);
+  const userStatus = filterUserStatus ? filterUserStatus.value : 'All';
+  const selectedCity = filterCity ? filterCity.value : 'All';
+  const selectedMajor = filterMajor ? filterMajor.value : 'All';
+
+  const isAllMajorsQuery = query === 'semua jurusan' || query === 'all majors';
+  const aliasHits = (query && !isAllMajorsQuery) ? findMajors(query) : [];
+  const liveSet = query ? liveMatchesByQuery.get(query) : null;
+  const majorObj = (selectedMajor !== 'All' && MAJOR_BY_ID[selectedMajor]) ? MAJOR_BY_ID[selectedMajor] : null;
+  const majorLiveSet = majorObj ? liveMatchesByQuery.get(normQ(majorObj.label)) : null;
+  const meaningfulTokens = (query && !isAllMajorsQuery)
+    ? query.split(/\s+/).filter(t => t.length > 2 && !['jurusan', 'prodi', 'fakultas', 'teknik', 'ilmu', 'pendidikan', 'sarjana', 'semua'].includes(t))
+    : [];
 
   filteredJobs = allJobs.filter(job => {
-    // Search query
-    if (query) {
-      const matchSearch = 
-        job.title.toLowerCase().includes(query) ||
-        job.company.toLowerCase().includes(query) ||
-        job.location.toLowerCase().includes(query);
-      if (!matchSearch) return false;
+    const reqText = Array.isArray(job.requirements) ? job.requirements.join(' ') : '';
+    const titleDesc = `${job.title} ${job.description || ''} ${reqText}`.toLowerCase();
+    const haystack = `${job.title} ${job.company} ${job.location} ${job.description || ''} ${reqText}`.toLowerCase();
+
+    // Search query (direct text match, live-fetched match, major aliases, or token match)
+    if (query && !isAllMajorsQuery) {
+      const directMatch = haystack.includes(query);
+      const liveMatch = (liveSet && liveSet.has(job.sourceUrl)) || (job._liveQuery && job._liveQuery === query);
+      const aliasMatch = !(liveSet && liveSet.size > 0) && aliasHits.some(m =>
+        m.kw.some(kw => matchesKeyword(titleDesc, kw)) ||
+        m.aliases.some(a => a.length >= 5 && titleDesc.includes(a))
+      );
+      const tokenMatch = meaningfulTokens.length > 0 && meaningfulTokens.every(tok => haystack.includes(tok));
+      if (!directMatch && !liveMatch && !aliasMatch && !tokenMatch) return false;
+    }
+
+    // City filter (mendukung seluruh kota di Indonesia + alias bahasa Inggris/daerah)
+    if (selectedCity !== 'All') {
+      const loc = (job.location || '').toLowerCase();
+      const mode = (job.workMode || '').toLowerCase();
+      const titleLower = (job.title || '').toLowerCase();
+      if (selectedCity === 'remote') {
+        if (!loc.includes('remote') && !mode.includes('remote') && !mode.includes('wfh')) return false;
+      } else {
+        const cityEntry = CITY_BY_VALUE[selectedCity];
+        const aliases = cityEntry ? cityEntry.aliases : [selectedCity];
+        const hit = aliases.some(a => loc.includes(a) || titleLower.includes(a));
+        if (!hit) return false;
+      }
+    }
+
+    // Major (Jurusan) filter (cocokkan judul, deskripsi, kualifikasi, atau hasil live jurusan tsb)
+    if (majorObj) {
+      const matchesMajor =
+        (majorLiveSet && majorLiveSet.has(job.sourceUrl)) ||
+        majorObj.kw.some(kw => matchesKeyword(titleDesc, kw)) ||
+        majorObj.aliases.some(a => a.length >= 5 && titleDesc.includes(a));
+      if (!matchesMajor) return false;
     }
 
     // User status
@@ -123,7 +240,10 @@ function applyFilters() {
           if (!src.includes('glints')) return false;
           break;
         case 'kalibrr':
-          if (!src.includes('kalibrr') && !src.includes('dealls')) return false;
+          if (!src.includes('kalibrr')) return false;
+          break;
+        case 'dealls':
+          if (!src.includes('dealls')) return false;
           break;
         case 'linkedin':
           if (!src.includes('linkedin')) return false;
@@ -146,61 +266,114 @@ function applyFilters() {
     return true;
   });
 
+  // Query active: most relevant (qualification/major match) first
+  if (query && !isAllMajorsQuery) {
+    filteredJobs.sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
+  }
+
   // Sort by match score if active
   if (Object.keys(matchScores).length > 0) {
     filteredJobs.sort((a, b) => (matchScores[b.id] || 0) - (matchScores[a.id] || 0));
   }
 
+  currentPage = 1;
   renderJobs(filteredJobs);
 }
 
-// Render Clean Rows
+// Render Clean Rows (Paginated 15 per page)
 function renderJobs(jobs) {
+  if (isSearchLoading) return;
   feedCount.textContent = `${jobs.length} lowongan`;
 
   if (jobs.length === 0) {
     jobGrid.innerHTML = '';
+    if (paginationEl) paginationEl.innerHTML = '';
     emptyState.style.display = 'block';
+    const emptyMsg = emptyState.querySelector('p');
+    if (emptyMsg) emptyMsg.textContent = liveSearching > 0 ? 'Sedang mencari di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...' : (currentPillFilter !== 'all' ? 'Tidak ada hasil dengan filter yang aktif. Coba reset filter.' : 'Tidak ada lowongan yang cocok dengan pencarian.');
+    jobModal.classList.add('is-empty');
+    selectedJob = null;
     return;
   }
 
   emptyState.style.display = 'none';
-  jobGrid.innerHTML = jobs.map(job => {
+  const totalPages = Math.ceil(jobs.length / PAGE_SIZE);
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageJobs = jobs.slice(start, start + PAGE_SIZE);
+
+  jobGrid.innerHTML = pageJobs.map(job => {
     const isIntern = job.type.toLowerCase().includes('magang') || job.type.toLowerCase().includes('intern');
     const typeLabel = isIntern ? 'Magang' : 'Fresh Grad';
     const typeClass = isIntern ? 'tag-blue' : 'tag-gray';
     const initials = getCompanyInitials(job.company);
     const shortSource = getShortSource(job.source);
     const matchScore = matchScores[job.id];
-
-    // Clean single-line meta: Company · City · Salary
-    const cleanSalary = job.salary ? job.salary.replace(' / bln', '').replace('Kompetitif (Standar Industri)', 'Kompetitif') : '';
     const cleanLoc = job.location ? job.location.split('/')[0].trim() : 'Indonesia';
+    const mode = job.workMode ? job.workMode.split('/')[0].trim() : '';
+    const selected = selectedJob && selectedJob.id === job.id ? ' selected' : '';
 
     return `
-      <div class="job-item" onclick="openJobDetail('${job.id}')">
-        <div class="job-left">
-          <div class="company-avatar">${initials}</div>
-          <div class="job-info">
-            <h3 class="job-title">${job.title}</h3>
-            <div class="job-sub">
-              <span>${job.company}</span>
-              <span class="dot-separator">•</span>
-              <span>${cleanLoc}</span>
-              ${cleanSalary ? `<span class="dot-separator">•</span><span>${cleanSalary}</span>` : ''}
-            </div>
+      <article class="job-item${selected}" data-id="${job.id}" onclick="openJobDetail('${job.id}')">
+        <div class="company-avatar">${initials}</div>
+        <div class="job-main">
+          <h3 class="job-title">${job.title}</h3>
+          <div class="job-company-name">${job.company}</div>
+          <div class="job-tags">
+            <span class="tag ${typeClass}">${typeLabel}</span>
+            <span class="tag tag-outline">${cleanLoc}</span>
+            ${mode ? `<span class="tag tag-outline">${mode}</span>` : ''}
+            ${matchScore ? `<span class="tag tag-match">${matchScore}% Cocok</span>` : ''}
           </div>
         </div>
-
-        <div class="job-right">
-          ${matchScore ? `<span class="tag tag-match">${matchScore}% Cocok</span>` : ''}
-          <span class="tag ${typeClass}">${typeLabel}</span>
+        <div class="job-side">
           <span class="tag tag-source">${shortSource}</span>
-          ${job.userStatus && job.userStatus !== 'None' ? `<span class="status-pill status-${job.userStatus}">${translateStatus(job.userStatus)}</span>` : ''}
         </div>
-      </div>
+      </article>
     `;
   }).join('');
+
+  if (window.innerWidth >= 1024 && (!selectedJob || !pageJobs.some(j => j.id === selectedJob.id))) {
+    window.openJobDetail(pageJobs[0].id);
+  }
+  renderPagination(jobs.length);
+}
+
+function goToPage(page) {
+  currentPage = page;
+  renderJobs(filteredJobs);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderPagination(totalItems) {
+  if (!paginationEl) return;
+  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+  if (totalPages <= 1) {
+    paginationEl.innerHTML = '';
+    return;
+  }
+
+  let html = `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">&larr;</button>`;
+
+  const pages = [];
+  for (let i = 1; i <= totalPages; i++) {
+    if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+      pages.push(i);
+    } else if (pages[pages.length - 1] !== '...') {
+      pages.push('...');
+    }
+  }
+
+  for (const p of pages) {
+    if (p === '...') {
+      html += `<span class="page-ellipsis">...</span>`;
+    } else {
+      html += `<button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+    }
+  }
+
+  html += `<button class="page-btn" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">&rarr;</button>`;
+  paginationEl.innerHTML = html;
 }
 
 function translateStatus(st) {
@@ -222,12 +395,16 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-title').textContent = selectedJob.title;
   document.getElementById('modal-company').textContent = selectedJob.company;
   document.getElementById('modal-type').textContent = selectedJob.type;
-  document.getElementById('modal-workmode').textContent = selectedJob.workMode;
   document.getElementById('modal-source-badge').textContent = getShortSource(selectedJob.source);
   document.getElementById('modal-location').textContent = selectedJob.location;
-  document.getElementById('modal-salary').textContent = selectedJob.salary || 'Sesuai Standar';
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
-  document.getElementById('modal-desc').textContent = selectedJob.description || 'Tidak ada deskripsi rinci.';
+  document.getElementById('modal-mode').textContent = selectedJob.workMode || 'Onsite';
+  document.getElementById('modal-avatar').textContent = getCompanyInitials(selectedJob.company);
+  document.getElementById('modal-desc').textContent = selectedJob.description || 'Deskripsi lengkap tersedia di halaman sumber.';
+  document.getElementById('modal-reqs').innerHTML = (selectedJob.requirements || []).map(r => '<li>' + r + '</li>').join('');
+  jobModal.classList.remove('is-empty');
+  jobModal.querySelector('.modal-card').scrollTop = 0;
+  document.querySelectorAll('.job-item').forEach(el => el.classList.toggle('selected', el.dataset.id === jobId));
 
   // Poster Image Preview (clean)
   const posterWrap = document.getElementById('modal-poster-wrap');
@@ -251,65 +428,18 @@ window.openJobDetail = function(jobId) {
     sourceNameEl.textContent = selectedJob.source;
   }
 
-  // Requirements List
-  const reqsUl = document.getElementById('modal-reqs');
-  reqsUl.innerHTML = (selectedJob.requirements || []).map(r => `<li>${r}</li>`).join('');
-
-  // Status Selector
-  modalTrackSelect.value = selectedJob.userStatus || 'None';
-
   // Apply Action Button
   btnModalApply.href = selectedJob.applyUrl || selectedJob.sourceUrl || '#';
   if (selectedJob.applyEmail) {
     btnModalApply.textContent = `Kirim Lamaran ke ${selectedJob.applyEmail} ↗`;
     btnModalApply.href = `mailto:${selectedJob.applyEmail}?subject=${encodeURIComponent(`Lamaran: ${selectedJob.title} - [Nama Anda]`)}`;
   } else {
-    btnModalApply.innerHTML = 'Buka Tautan Resmi / Lamar Sekarang &rarr;';
+    btnModalApply.innerHTML = 'Lamar Sekarang &rarr;';
   }
-
-  // Generate Email Draft
-  generateColdEmail(selectedJob);
 
   jobModal.style.display = 'flex';
+  if (window.innerWidth < 1024) document.body.style.overflow = 'hidden';
 };
-
-function generateColdEmail(job) {
-  const emailDraft = `Yth. Tim Rekrutmen ${job.company},
-
-Perkenalkan saya [Nama Lengkap Anda], lulusan baru dari [Nama Universitas / Jurusan]. Melalui informasi yang saya peroleh untuk posisi ${job.title}, saya bermaksud mengajukan diri untuk berkontribusi secara langsung.
-
-Bersama email ini saya lampirkan CV dan portofolio untuk pertimbangan Bapak/Ibu. Besar harapan saya untuk berdiskusi lebih lanjut dalam tahap wawancara.
-
-Hormat saya,
-[Nama Anda] - [Nomor Kontak / LinkedIn]`;
-
-  emailTemplateText.value = emailDraft;
-}
-
-// Copy Cold Email
-btnCopyEmail.addEventListener('click', () => {
-  navigator.clipboard.writeText(emailTemplateText.value);
-  btnCopyEmail.textContent = 'Disalin!';
-  setTimeout(() => { btnCopyEmail.textContent = 'Salin Teks'; }, 1800);
-});
-
-// Update Status from Modal
-modalTrackSelect.addEventListener('change', async (e) => {
-  if (!selectedJob) return;
-  const newStatus = e.target.value;
-  selectedJob.userStatus = newStatus;
-
-  try {
-    await fetch('/api/track', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobId: selectedJob.id, status: newStatus })
-    });
-    applyFilters();
-  } catch (err) {
-    console.error('Failed updating tracker', err);
-  }
-});
 
 // Sync Crawler Trigger (Quiet, minimal Anti-Slop flow)
 btnSync.addEventListener('click', async () => {
@@ -333,45 +463,196 @@ btnSync.addEventListener('click', async () => {
 });
 
 // Quick Pill Filtering
-filterPillsContainer.addEventListener('click', (e) => {
-  const pill = e.target.closest('.pill');
-  if (!pill) return;
+if (filterPillsContainer) {
+  filterPillsContainer.addEventListener('click', (e) => {
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
 
-  filterPillsContainer.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
-  pill.classList.add('active');
-  currentPillFilter = pill.getAttribute('data-filter');
-  applyFilters();
+    setPill(pill.getAttribute('data-filter'));
+    applyFilters();
+  });
+}
+
+// Search Listeners (Local instant + Real-time remote fetch)
+let searchDebounce;
+let liveSearchDebounce;
+
+async function triggerLiveSearch(query, attempt = 0) {
+  query = (query || '').trim();
+  if (!query || query.length < 3) return;
+  const qKey = normQ(query);
+  liveSearching++;
+
+  const hasResultsAlready = liveMatchesByQuery.has(qKey) && liveMatchesByQuery.get(qKey).size > 0;
+  if (attempt === 0 && !hasResultsAlready) {
+    setSearchLoading(true, `Mencari "${query}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
+  } else if (!isSearchLoading) {
+    feedCount.textContent = `${filteredJobs.length} lowongan • memuat portal...`;
+  }
+
+  let retryLater = false;
+  let keepBlockingLoader = false;
+  try {
+    const res = await fetch(`/api/search-live?q=${encodeURIComponent(query)}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const live = data.liveJobs || [];
+
+    if (!liveMatchesByQuery.has(qKey)) liveMatchesByQuery.set(qKey, new Set());
+    const urlSet = liveMatchesByQuery.get(qKey);
+    live.forEach(j => {
+      j._liveQuery = qKey;
+      urlSet.add(j.sourceUrl);
+      liveStore.set(j.sourceUrl, j);
+    });
+    mergeLiveStore();
+
+    // Portals (Glints & Jobstreet) still loading in the background -> poll again
+    if (data.chromeSearching && attempt < 14) {
+      retryLater = 6000;
+      if (urlSet.size === 0) keepBlockingLoader = true;
+    } else if (live.length === 0 && attempt < 1) {
+      retryLater = 3000;
+      if (urlSet.size === 0) keepBlockingLoader = true;
+    }
+  } catch (err) {
+    console.error('Live search error:', err);
+    if (attempt < 2) {
+      retryLater = 2500;
+      if (isSearchLoading) keepBlockingLoader = true;
+    }
+  } finally {
+    liveSearching = Math.max(0, liveSearching - 1);
+    const cur = normQ(searchInput.value);
+    const stillOnQuery = (cur === qKey || cur === '');
+
+    if (keepBlockingLoader && stillOnQuery) {
+      setSearchLoading(true, `Memuat hasil "${query}" dari Glints & Jobstreet...`);
+    } else {
+      setSearchLoading(false);
+      applyFilters();
+    }
+
+    if (retryLater && stillOnQuery) {
+      if (!keepBlockingLoader) {
+        feedCount.textContent = `${filteredJobs.length} lowongan • memuat Glints & Jobstreet...`;
+      }
+      setTimeout(() => {
+        const now = normQ(searchInput.value);
+        if (now === qKey || now === '') triggerLiveSearch(query, attempt + 1);
+      }, retryLater);
+    }
+  }
+}
+searchInput.addEventListener('input', () => {
+  const val = searchInput.value.trim();
+  btnClearSearch.style.display = val ? 'block' : 'none';
+  clearTimeout(searchDebounce);
+  clearTimeout(liveSearchDebounce);
+
+  if (val.length >= 3) {
+    const qKey = normQ(val);
+    if (liveMatchesByQuery.has(qKey) && liveMatchesByQuery.get(qKey).size > 0) {
+      setSearchLoading(false);
+      searchDebounce = setTimeout(applyFilters, 150);
+    } else {
+      setSearchLoading(true, `Mencari "${val}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
+    }
+    liveSearchDebounce = setTimeout(() => triggerLiveSearch(val), 600);
+  } else {
+    setSearchLoading(false);
+    searchDebounce = setTimeout(applyFilters, 150);
+  }
 });
 
-// Search Listeners
-let searchDebounce;
-searchInput.addEventListener('input', () => {
-  btnClearSearch.style.display = searchInput.value ? 'block' : 'none';
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(applyFilters, 200);
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const val = searchInput.value.trim();
+    clearTimeout(searchDebounce);
+    clearTimeout(liveSearchDebounce);
+    if (val.length >= 3) {
+      triggerLiveSearch(val);
+    }
+  }
 });
 
 btnClearSearch.addEventListener('click', () => {
+  clearTimeout(searchDebounce);
+  clearTimeout(liveSearchDebounce);
   searchInput.value = '';
   btnClearSearch.style.display = 'none';
+  setSearchLoading(false);
   applyFilters();
 });
 
-filterUserStatus.addEventListener('change', applyFilters);
+if (filterUserStatus) filterUserStatus.addEventListener('change', applyFilters);
+if (filterCity) {
+  filterCity.addEventListener('change', () => {
+    applyFilters();
+    if (filterCity.value !== 'All' && filterCity.value !== 'remote' && filteredJobs.length < 3) {
+      triggerLiveSearch(filterCity.value);
+    }
+  });
+}
+if (filterMajor) {
+  filterMajor.addEventListener('change', () => {
+    applyFilters();
+    if (filterMajor.value !== 'All' && filteredJobs.length < 3) {
+      triggerLiveSearch(MAJOR_BY_ID[filterMajor.value] ? MAJOR_BY_ID[filterMajor.value].label : filterMajor.options[filterMajor.selectedIndex].text);
+    }
+  });
+}
+
+const sourceChips = document.getElementById('source-chips');
+function setPill(filter) {
+  currentPillFilter = filter;
+  document.querySelectorAll('#filter-pills .pill, #source-chips .pill').forEach(p => p.classList.toggle('active', p.getAttribute('data-filter') === filter));
+}
+if (sourceChips) {
+  sourceChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('.pill');
+    if (!chip) return;
+    const f = chip.getAttribute('data-filter');
+    setPill(currentPillFilter === f ? 'all' : f);
+    applyFilters();
+  });
+}
+document.getElementById('btn-reset-filters-side').addEventListener('click', () => btnResetFilters.click());
 
 btnResetFilters.addEventListener('click', () => {
+  clearTimeout(searchDebounce);
+  clearTimeout(liveSearchDebounce);
   searchInput.value = '';
   btnClearSearch.style.display = 'none';
-  filterUserStatus.value = 'All';
-  currentPillFilter = 'all';
-  filterPillsContainer.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
-  filterPillsContainer.querySelector('[data-filter="all"]').classList.add('active');
+  setSearchLoading(false);
+  if (filterUserStatus) filterUserStatus.value = 'All';
+  if (filterCity) filterCity.value = 'All';
+  if (filterMajor) filterMajor.value = 'All';
+  setPill('all');
   applyFilters();
 });
 
+// Mobile Filter Toggle
+const filterPanelEl = document.getElementById('filter-panel');
+const btnToggleFilter = document.getElementById('btn-toggle-filter');
+if (btnToggleFilter && filterPanelEl) {
+  btnToggleFilter.addEventListener('click', () => {
+    const open = filterPanelEl.classList.toggle('is-open');
+    btnToggleFilter.setAttribute('aria-expanded', String(open));
+    const lbl = btnToggleFilter.querySelector('span');
+    if (lbl) lbl.textContent = open ? 'Tutup Filter' : 'Tampilkan Filter';
+  });
+}
+
 // Profile Match Modal
-btnMatchModal.addEventListener('click', () => { matchModal.style.display = 'flex'; });
-function closeMatchModal() { matchModal.style.display = 'none'; }
+btnMatchModal.addEventListener('click', () => {
+  matchModal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+});
+function closeMatchModal() {
+  matchModal.style.display = 'none';
+  document.body.style.overflow = '';
+}
 btnCloseMatchModal.addEventListener('click', closeMatchModal);
 btnCancelMatch.addEventListener('click', closeMatchModal);
 
@@ -419,12 +700,53 @@ btnResetMatch.addEventListener('click', () => {
 });
 
 // Modal Close
-function closeJobModal() { jobModal.style.display = 'none'; }
+function closeJobModal() {
+  jobModal.style.display = 'none';
+  document.body.style.overflow = '';
+}
 btnCloseModal.addEventListener('click', closeJobModal);
 window.addEventListener('click', (e) => {
-  if (e.target === jobModal) closeJobModal();
+  if (e.target === jobModal && window.innerWidth < 1024) closeJobModal();
   if (e.target === matchModal) closeMatchModal();
 });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (window.innerWidth < 1024 && jobModal.style.display === 'flex') closeJobModal();
+    if (matchModal.style.display === 'flex') closeMatchModal();
+  }
+});
+
+// Real-time SSE listener
+function connectRealtimeEvents() {
+  if (typeof EventSource === 'undefined') return;
+  const evtSource = new EventSource('/api/events');
+
+  evtSource.onmessage = (event) => {
+    try {
+      const payload = JSON.parse(event.data);
+      if (payload.type === 'jobs-updated') {
+        if (payload.reason === 'live-search-portals' && searchInput.value.trim().length >= 3) {
+          triggerLiveSearch(searchInput.value.trim());
+        } else {
+          loadJobs();
+        }
+        const span = btnSync.querySelector('span');
+        if (span && !btnSync.disabled) {
+          span.textContent = '✓ Live Update';
+          setTimeout(() => { span.textContent = 'Sinkronkan'; }, 2500);
+        }
+      }
+    } catch (e) {}
+  };
+
+  evtSource.onerror = () => {
+    evtSource.close();
+    setTimeout(connectRealtimeEvents, 5000);
+  };
+}
 
 // Init
-document.addEventListener('DOMContentLoaded', loadJobs);
+document.addEventListener('DOMContentLoaded', () => {
+  loadJobs();
+  connectRealtimeEvents();
+});

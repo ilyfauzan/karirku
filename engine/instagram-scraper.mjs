@@ -1,4 +1,4 @@
-import puppeteer from 'puppeteer-core';
+﻿import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -6,7 +6,10 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const { getChromePath, getChromeArgs } = require('./chrome-config.js');
+const CHROME_PATH = getChromePath();
 const JOBS_FILE = path.join(__dirname, '../data/jobs.json');
 const USER_DATA_DIR = path.join(process.env.LOCALAPPDATA || 'C:\\temp', 'Karirku_IG_Profile');
 
@@ -72,9 +75,10 @@ function cleanPostCaption(caption, postUrl, posterImage, account) {
 
   // Kualifikasi pendidikan
   const reqs = [];
-  const eduMatch = mainText.match(/(SMA\/SMK|SMA|SMK|D3|S1|S2|Fresh Graduate|Semua Jurusan)/gi);
+  const eduMatch = mainText.match(/\b(SMA\/SMK|SMA|SMK|D3|S1|Fresh Graduate|Semua Jurusan)\b/gi);
   if (eduMatch) {
-    reqs.push(`Kualifikasi Pendidikan: ${Array.from(new Set(eduMatch)).join(', ')}`);
+    const uniq = Array.from(new Map(eduMatch.map(v => [v.toLowerCase(), v])).values());
+    reqs.push(`Kualifikasi Pendidikan: ${uniq.join(', ')}`);
   }
   reqs.push('Kualifikasi lengkap & tatacara melamar tertera pada poster postingan');
   reqs.push(`Pendaftaran resmi: ${applyUrl}`);
@@ -127,7 +131,7 @@ async function scrapeInstagramDetail() {
     executablePath: CHROME_PATH,
     headless: false,
     userDataDir: USER_DATA_DIR,
-    args: ['--no-first-run', '--disable-extensions']
+    args: getChromeArgs()
   });
 
   const page = await browser.newPage();

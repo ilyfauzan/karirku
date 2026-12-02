@@ -16,8 +16,34 @@ function cleanText(str) {
     .trim();
 }
 
-async function scrapeLinkedInJobs(keywords = 'internship Indonesia') {
-  const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(keywords)}&location=Indonesia&f_TPR=r2592000&position=1&pageNum=0`;
+async function isLinkedInJobOpen(jobUrl) {
+  if (!jobUrl || !jobUrl.includes('linkedin.com')) return true;
+  const match = jobUrl.match(/-(\d+)(?:\/|\?|$)/);
+  if (!match) return true;
+
+  const apiUrl = `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${match[1]}`;
+  try {
+    const res = await fetch(apiUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
+      }
+    });
+    if (res.status === 404 || res.status === 410) return false;
+    if (!res.ok) return true; // Keep on 429 rate limit or transient errors
+
+    const html = (await res.text()).toLowerCase();
+    const isClosed =
+      html.includes('no longer accepting applications') ||
+      html.includes('tidak lagi menerima lamaran') ||
+      html.includes('jobs-unified-top-card__closed-job');
+    return !isClosed;
+  } catch (e) {
+    return true;
+  }
+}
+
+async function scrapeLinkedInJobs(keywords = 'internship Indonesia', pageNum = 0) {
+  const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(keywords)}&location=Indonesia&f_TPR=r604800&sortBy=DD&position=1&pageNum=${pageNum}`;
   
   console.log(`[CRAWLER] Mengambil lowongan real-time dari LinkedIn: ${url}`);
   
@@ -43,9 +69,17 @@ async function scrapeLinkedInJobs(keywords = 'internship Indonesia') {
   while ((match = cardRegex.exec(html)) !== null) {
     const cardHtml = match[1];
 
-    // Title
+    // Title (seragam, bersih tanpa tanda kurung/kode internal)
     const titleMatch = cardHtml.match(/<h3 class="base-search-card__title">([\s\S]*?)<\/h3>/i);
-    const title = titleMatch ? cleanText(titleMatch[1]) : null;
+    let title = titleMatch ? cleanText(titleMatch[1]) : null;
+    if (title) {
+      title = title
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/\s*[-–]\s*(?:Jakarta|Surabaya|Bali|Bandung|Indonesia|202\d\s*start|Summer\s*\d+).*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     // Company
     const compMatch = cardHtml.match(/<h4 class="base-search-card__subtitle">([\s\S]*?)<\/h4>/i);
@@ -199,15 +233,6 @@ async function runLiveScraper() {
     console.error('LinkedIn Scraper error:', err.message);
   }
 
-  try {
-    // 2. Scrape Telegram channels (infolokerid, etc.)
-    const tgJobs = await scrapeTelegramChannel('infolokerid');
-    console.log(`-> Ditemukan ${tgJobs.length} postingan loker dari Telegram @infolokerid.`);
-    allScraped.push(...tgJobs);
-  } catch (err) {
-    console.error('Telegram Scraper error:', err.message);
-  }
-
   if (allScraped.length > 0) {
     // Read existing jobs first to never wipe them out
     let currentJobs = [];
@@ -218,16 +243,33 @@ async function runLiveScraper() {
     }
 
     const uniqueMap = new Map();
-    // 1. Preserve existing jobs first (especially Instagram & curated jobs)
+    // 1. Preserve existing jobs first, verifying LinkedIn ones aren't closed
+    let checkedExisting = 0;
     for (const job of currentJobs) {
+      if ((job.sourceUrl || '').includes('linkedin.com') && checkedExisting < 10) {
+        checkedExisting++;
+        const stillOpen = await isLinkedInJobOpen(job.sourceUrl);
+        await new Promise(r => setTimeout(r, 800));
+        if (!stillOpen) {
+          console.log(`[CLOSED REMOVED] ${job.title} (${job.company})`);
+          continue;
+        }
+      }
       const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
       uniqueMap.set(key, job);
     }
-    // 2. Merge newly scraped jobs
+
+    // 2. Verify & merge newly scraped jobs
     for (const job of allScraped) {
       const key = job.sourceUrl || `${job.title.toLowerCase()}_${job.company.toLowerCase()}`;
       if (!uniqueMap.has(key)) {
-        uniqueMap.set(key, job);
+        const stillOpen = await isLinkedInJobOpen(job.sourceUrl);
+        await new Promise(r => setTimeout(r, 800));
+        if (stillOpen) {
+          uniqueMap.set(key, job);
+        } else {
+          console.log(`[SKIP CLOSED] ${job.title} (${job.company})`);
+        }
       }
     }
 
@@ -244,4 +286,4 @@ if (require.main === module) {
   runLiveScraper();
 }
 
-module.exports = { runLiveScraper };
+module.exports = { runLiveScraper, scrapeLinkedInJobs, cleanText };

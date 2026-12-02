@@ -1,8 +1,20 @@
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { runLiveScraper } = require('./live-scraper');
 
 const JOBS_FILE = path.join(__dirname, '../data/jobs.json');
+
+const SCRAPERS = {
+  instagram: { script: path.join(__dirname, 'scrape-following-feeds.mjs'), running: false },
+  glints: { script: path.join(__dirname, 'glints-scraper.mjs'), running: false },
+  kalibrr: { script: path.join(__dirname, 'kalibrr-scraper.mjs'), running: false },
+  jobstreet: { script: path.join(__dirname, 'jobstreet-scraper.mjs'), running: false },
+  dealls: { script: path.join(__dirname, 'dealls-scraper.mjs'), running: false }
+};
+
+let isSyncing = false;
+let lastSyncAt = null;
 
 function readJobs() {
   try {
@@ -17,19 +29,80 @@ function saveJobs(jobs) {
   fs.writeFileSync(JOBS_FILE, JSON.stringify(jobs, null, 2), 'utf-8');
 }
 
-async function runCrawlerSync() {
+function triggerBackgroundScraper(key, onComplete) {
+  const entry = SCRAPERS[key];
+  if (!entry || entry.running) return false;
+  entry.running = true;
+  console.log(`[REALTIME] Memulai background scraping ${key}...`);
+
+  const child = spawn(process.execPath, [entry.script], {
+    cwd: path.join(__dirname, '..'),
+    stdio: 'pipe'
+  });
+
+  child.stdout.on('data', (chunk) => {
+    const line = chunk.toString().trim();
+    if (line) console.log(`[${key.toUpperCase()}] ${line}`);
+  });
+
+  child.stderr.on('data', (chunk) => {
+    const line = chunk.toString().trim();
+    if (line) console.error(`[${key.toUpperCase()} ERR] ${line}`);
+  });
+
+  child.on('close', () => {
+    entry.running = false;
+    lastSyncAt = new Date().toISOString();
+    if (typeof onComplete === 'function') onComplete();
+  });
+
+  child.on('error', () => {
+    entry.running = false;
+  });
+
+  return true;
+}
+
+function triggerInstagramScrape(onComplete) {
+  return triggerBackgroundScraper('instagram', onComplete);
+}
+
+async function runCrawlerSync(options = {}) {
+  const { includeInstagram = true, onComplete } = options;
+  if (isSyncing) {
+    return {
+      success: true,
+      alreadyRunning: true,
+      totalJobs: readJobs().length,
+      lastSyncAt,
+      logs: ['Sinkronisasi sedang berjalan di latar belakang...']
+    };
+  }
+
+  isSyncing = true;
   const logs = [];
-  logs.push(`[${new Date().toLocaleTimeString('id-ID')}] Memeriksa pembaruan lowongan live...`);
-  
+  logs.push(`[${new Date().toLocaleTimeString('id-ID')}] Menghubungkan ke LinkedIn, Jobstreet, Glints, Kalibrr & Instagram...`);
+
   try {
-    // Jalankan live scraper dengan proteksi mempertahankan seluruh lowongan Instagram & database yang sudah ada
     await runLiveScraper();
+    lastSyncAt = new Date().toISOString();
+
+    triggerBackgroundScraper('glints', onComplete);
+    triggerBackgroundScraper('kalibrr', onComplete);
+    triggerBackgroundScraper('jobstreet', onComplete);
+    triggerBackgroundScraper('dealls', onComplete);
+    if (includeInstagram) {
+      triggerBackgroundScraper('instagram', onComplete);
+    }
+
     const updatedJobs = readJobs();
-    logs.push(`[LIVE] Sukses menyinkronkan data lowongan terverifikasi.`);
-    logs.push(`[INFO] Total ${updatedJobs.length} lowongan aktif saat ini.`);
+    logs.push(`[LIVE] Data diperbarui (${updatedJobs.length} lowongan aktif).`);
+
     return {
       success: true,
       totalJobs: updatedJobs.length,
+      instagramScraping: SCRAPERS.instagram.running,
+      lastSyncAt,
       logs
     };
   } catch (err) {
@@ -38,11 +111,23 @@ async function runCrawlerSync() {
       success: false,
       logs
     };
+  } finally {
+    isSyncing = false;
   }
+}
+
+function getSyncStatus() {
+  return {
+    isSyncing,
+    isInstagramScraping: SCRAPERS.instagram.running,
+    lastSyncAt
+  };
 }
 
 module.exports = {
   runCrawlerSync,
+  triggerInstagramScrape,
+  getSyncStatus,
   readJobs,
   saveJobs
 };

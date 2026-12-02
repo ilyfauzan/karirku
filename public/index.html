@@ -14,8 +14,8 @@
   <header class="site-header">
     <div class="header-container">
       <div class="brand">
+        <span class="brand-mark"></span>
         <h1>Karirku</h1>
-        <span class="brand-sub">Magang & Fresh Graduate Hub</span>
       </div>
       
       <div class="header-actions">
@@ -31,147 +31,138 @@
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="main-container">
-    <!-- Clean Search & Filter Section -->
-    <section class="search-section">
+  <!-- Hero: Dealls-style big rounded search + Jobstreet-style location field -->
+  <section class="hero">
+    <div class="hero-inner">
+      <p class="hero-eyebrow">Satu tempat untuk Jobstreet, Glints, Kalibrr, Dealls &amp; LinkedIn</p>
+      <h2 class="hero-title">Temukan magang &amp; kerja pertamamu</h2>
       <div class="search-bar">
         <svg class="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="search-input" placeholder="Cari posisi, perusahaan, atau kota (contoh: Frontend, Desain, Admin, Jakarta)...">
+        <input type="text" id="search-input" placeholder="Cari posisi, perusahaan, atau jurusan (contoh: Hukum, Sistem Informasi, Desain)">
         <button id="btn-clear-search" class="btn-clear" style="display: none;">&times;</button>
-      </div>
-
-      <!-- Quick Filter Pills -->
-      <div class="pills-wrapper">
-        <div class="pills-scroll" id="filter-pills">
-          <button class="pill active" data-filter="all">Semua</button>
-          <button class="pill" data-filter="intern">Magang</button>
-          <button class="pill" data-filter="fresh">Fresh Graduate</button>
-          <button class="pill" data-filter="remote">Remote (WFH)</button>
-          <button class="pill" data-filter="instagram">Instagram</button>
-          <button class="pill" data-filter="jobstreet">Jobstreet</button>
-          <button class="pill" data-filter="glints">Glints</button>
-          <button class="pill" data-filter="kalibrr">Kalibrr & Dealls</button>
-          <button class="pill" data-filter="linkedin">LinkedIn</button>
-          <button class="pill" data-filter="it">IT & Tech</button>
-          <button class="pill" data-filter="design">Desain</button>
-          <button class="pill" data-filter="marketing">Marketing</button>
-          <button class="pill" data-filter="finance">Keuangan</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Match Active Banner -->
-    <div id="match-active-banner" class="match-banner" style="display: none;">
-      <div>
-        <strong>Pencocokan Profil Aktif:</strong>
-        <span id="match-keywords-label"></span>
-      </div>
-      <button id="btn-reset-match" class="btn-text">Reset</button>
-    </div>
-
-    <!-- Feed Header -->
-    <div class="feed-bar">
-      <div class="feed-title">
-        <h2 id="feed-heading">Lowongan Terbaru</h2>
-        <span id="feed-count" class="feed-count">0 lowongan</span>
-      </div>
-      
-      <!-- Compact Secondary Filter for Status -->
-      <div class="feed-sort">
-        <select id="filter-user-status" class="select-clean">
-          <option value="All">Semua Status</option>
-          <option value="Saved">⭐ Tersimpan</option>
-          <option value="Applied">📬 Sudah Dilamar</option>
-          <option value="Interview">💼 Interview</option>
+        <span class="search-divider"></span>
+        <select id="filter-city" class="select-inline" aria-label="Kota">
+          <option value="All">Semua Kota</option>
         </select>
       </div>
     </div>
+  </section>
 
-    <!-- Job Feed List (Clean, Scannable Row Cards) -->
-    <div id="job-grid" class="job-list">
-      <!-- Rendered via JS -->
-    </div>
+  <main class="main-container">
+    <!-- Kalibrr-style filter sidebar -->
+    <aside class="filter-panel" id="filter-panel">
+      <div class="filter-panel-head">
+        <h3 class="panel-title">Filter</h3>
+        <button type="button" id="btn-toggle-filter" class="btn-filter-toggle" aria-expanded="false" aria-controls="filter-panel-body">
+          <span>Tampilkan Filter</span>
+          <svg class="icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
 
-    <!-- Empty State -->
-    <div id="empty-state" class="empty-state" style="display: none;">
-      <p>Tidak ada lowongan yang cocok dengan pencarian.</p>
-      <button id="btn-reset-filters" class="btn btn-ghost">Reset Filter</button>
-    </div>
-  </main>
-
-  <!-- Detail Modal -->
-  <div id="job-modal" class="modal-overlay" style="display: none;">
-    <div class="modal-card">
-      <button id="btn-close-modal" class="modal-close">&times;</button>
-      
-      <div class="modal-header">
-        <div class="modal-top-tags">
-          <span id="modal-type" class="tag tag-blue">Magang</span>
-          <span id="modal-workmode" class="tag tag-gray">Hybrid</span>
-          <span id="modal-source-badge" class="tag tag-source">Instagram</span>
-        </div>
-        <h2 id="modal-title">Position Title</h2>
-        <div id="modal-company" class="modal-company">Company Name</div>
-        
-        <div class="modal-quick-info">
-          <div><span class="info-label">Lokasi:</span> <strong id="modal-location">-</strong></div>
-          <div><span class="info-label">Gaji:</span> <strong id="modal-salary">-</strong></div>
-          <div><span class="info-label">Batas:</span> <strong id="modal-deadline">-</strong></div>
+      <div class="filter-panel-body" id="filter-panel-body">
+        <div class="filter-fields-grid">
+          <div class="filter-field">
+            <label class="field-label" for="filter-major">Jurusan</label>
+            <select id="filter-major" class="select-clean"><option value="All">Semua Jurusan</option></select>
+          </div>
         </div>
 
-        <!-- Direct Source Link -->
-        <div class="modal-source-row">
-          <span class="info-label">Sumber Asli:</span>
-          <a id="modal-source-url" href="#" target="_blank" rel="noopener noreferrer" class="link-external">
-            <span id="modal-source-name">Platform</span> ↗
+        <div class="filter-source-block">
+          <span class="field-label">Sumber Lowongan</span>
+          <div class="source-chips" id="source-chips">
+            <button class="pill pill-sm" data-filter="jobstreet">Jobstreet</button>
+            <button class="pill pill-sm" data-filter="glints">Glints</button>
+            <button class="pill pill-sm" data-filter="kalibrr">Kalibrr</button>
+            <button class="pill pill-sm" data-filter="dealls">Dealls</button>
+            <button class="pill pill-sm" data-filter="linkedin">LinkedIn</button>
+            <button class="pill pill-sm" data-filter="instagram">Instagram</button>
+          </div>
+        </div>
+
+        <button id="btn-reset-filters-side" class="btn btn-ghost btn-full">Reset Semua Filter</button>
+      </div>
+    </aside>
+
+    <!-- Job list column -->
+    <section class="list-col">
+      <div id="match-active-banner" class="match-banner" style="display: none;">
+        <div>
+          <strong>Pencocokan Profil Aktif:</strong>
+          <span id="match-keywords-label"></span>
+        </div>
+        <button id="btn-reset-match" class="btn-text">Reset</button>
+      </div>
+
+      <div class="feed-bar">
+        <h2 id="feed-heading">Lowongan Terbaru</h2>
+        <span id="feed-count" class="feed-count">0 lowongan</span>
+      </div>
+
+      <div id="search-loading" class="search-loading" style="display: none;">
+        <div class="loading-bar-track">
+          <div class="loading-bar-fill"></div>
+        </div>
+        <p id="search-loading-text" class="loading-text">Mencari lowongan yang cocok dari semua portal...</p>
+      </div>
+
+      <div id="job-grid" class="job-list"></div>
+      <div id="pagination" class="pagination"></div>
+
+      <div id="empty-state" class="empty-state" style="display: none;">
+        <p>Tidak ada lowongan yang cocok dengan pencarian.</p>
+        <button id="btn-reset-filters" class="btn btn-ghost">Reset Filter</button>
+      </div>
+    </section>
+
+    <!-- Jobstreet/Kalibrr-style detail pane (modal on mobile) -->
+    <aside id="job-modal" class="modal-overlay detail-pane is-empty" style="display: none;">
+      <div class="modal-card">
+        <button id="btn-close-modal" class="modal-close">&times;</button>
+        <div class="detail-placeholder">Pilih lowongan untuk melihat detailnya</div>
+
+        <div class="modal-header">
+          <div class="detail-head">
+            <div id="modal-avatar" class="company-avatar company-avatar-lg">CO</div>
+            <div>
+              <h2 id="modal-title">Position Title</h2>
+              <div id="modal-company" class="modal-company">Company Name</div>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span id="modal-type" class="tag tag-blue">Magang</span>
+            <span id="modal-source-badge" class="tag tag-source">Instagram</span>
+            <span id="modal-mode" class="tag tag-gray">WFO</span>
+          </div>
+
+          <div class="modal-quick-info">
+            <div><span class="info-label">Lokasi</span><strong id="modal-location">-</strong></div>
+            <div><span class="info-label">Batas</span><strong id="modal-deadline">-</strong></div>
+          </div>
+
+          <a id="btn-modal-apply" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-full">
+            Lamar Sekarang &rarr;
           </a>
         </div>
-      </div>
 
-      <div class="modal-body">
-        <!-- Visual Poster (if available) -->
-        <div id="modal-poster-wrap" class="modal-poster-container" style="display: none;">
-          <img id="modal-poster-img" src="" alt="Poster Lowongan" class="modal-poster-img">
-        </div>
-
-        <h3 class="section-title">Deskripsi</h3>
-        <p id="modal-desc" class="modal-desc"></p>
-
-        <h3 class="section-title">Persyaratan</h3>
-        <ul id="modal-reqs" class="modal-reqs-list"></ul>
-
-        <!-- Status Tracker -->
-        <div class="tracker-box">
-          <span>Tandai Status Lamaran:</span>
-          <select id="modal-track-select" class="select-clean">
-            <option value="None">Belum Dilamar</option>
-            <option value="Saved">⭐ Simpan Lowongan</option>
-            <option value="Applied">📬 Sudah Melamar</option>
-            <option value="Interview">💼 Dipanggil Interview</option>
-            <option value="Offered">🎉 Diterima</option>
-            <option value="Rejected">❌ Belum Berhasil</option>
-          </select>
-        </div>
-
-        <!-- Cold Email Helper -->
-        <div class="email-box">
-          <div class="email-box-top">
-            <span>Draf Email Pengantar HRD:</span>
-            <button id="btn-copy-email" class="btn-copy">Salin Teks</button>
+        <div class="modal-body">
+          <div id="modal-poster-wrap" class="modal-poster-container" style="display: none;">
+            <img id="modal-poster-img" src="" alt="Poster Lowongan" class="modal-poster-img">
           </div>
-          <textarea id="email-template-text" readonly rows="4" class="email-textarea"></textarea>
+          <h4 class="section-label">Deskripsi</h4>
+          <p id="modal-desc" class="modal-desc"></p>
+          <h4 class="section-label">Kualifikasi</h4>
+          <ul id="modal-reqs" class="modal-reqs"></ul>
+          <div class="modal-source-row">
+            <span class="info-label">Sumber Asli</span>
+            <a id="modal-source-url" href="#" target="_blank" rel="noopener noreferrer" class="link-external">
+              <span id="modal-source-name">Platform</span> ↗
+            </a>
+          </div>
         </div>
       </div>
-
-      <div class="modal-footer">
-        <a id="btn-modal-apply" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-full">
-          Buka Tautan Resmi / Lamar Sekarang &rarr;
-        </a>
-      </div>
-    </div>
-  </div>
-
+    </aside>
+  </main>
   <!-- Profile Match Modal -->
   <div id="match-modal" class="modal-overlay" style="display: none;">
     <div class="modal-card modal-compact">
@@ -197,6 +188,8 @@
     </div>
   </div>
 
+  <script src="majors.js"></script>
+  <script src="cities.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

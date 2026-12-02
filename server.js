@@ -2,7 +2,27 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
-const { runCrawlerSync, readJobs, saveJobs } = require('./engine/crawler');
+const { runCrawlerSync, triggerInstagramScrape, getSyncStatus, readJobs, saveJobs } = require('./engine/crawler');
+const { searchJobsLive } = require('./engine/live-search');
+
+const JOBS_FILE = path.join(__dirname, 'data/jobs.json');
+const sseClients = new Set();
+
+function broadcastJobsUpdated(reason = 'sync') {
+  const payload = JSON.stringify({
+    type: 'jobs-updated',
+    reason,
+    totalJobs: readJobs().length,
+    updatedAt: new Date().toISOString()
+  });
+  for (const client of sseClients) {
+    try {
+      client.write(`data: ${payload}\n\n`);
+    } catch (e) {
+      sseClients.delete(client);
+    }
+  }
+}
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -54,6 +74,16 @@ const server = http.createServer((req, res) => {
 
   // API Routes
   if (pathname === '/api/jobs' && method === 'GET') {
+    // Stale-while-revalidate: jika data > 10 menit sejak sync terakhir, otomatis refresh di background
+    const status = getSyncStatus();
+    const lastMs = status.lastSyncAt ? new Date(status.lastSyncAt).getTime() : 0;
+    if (!status.isSyncing && (Date.now() - lastMs > 10 * 60 * 1000)) {
+      runCrawlerSync({
+        includeInstagram: true,
+        onComplete: () => broadcastJobsUpdated('visit-auto-sync')
+      }).then(() => broadcastJobsUpdated('visit-auto-sync')).catch(() => {});
+    }
+
     let jobs = readJobs();
     const tracking = getTrackingData();
 
@@ -96,10 +126,64 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Trigger automated crawler
-  if (pathname === '/api/sync' && method === 'POST') {
-    runCrawlerSync()
+  // Real-time live search across external sources
+  if (pathname === '/api/search-live' && method === 'GET') {
+    const q = (parsedUrl.query.q || '').trim();
+    if (q.length < 2) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ query: q, addedCount: 0, liveJobs: [] }));
+      return;
+    }
+
+    searchJobsLive(q, () => broadcastJobsUpdated('live-search-portals'))
       .then(result => {
+        if (result.addedCount > 0) broadcastJobsUpdated('live-search');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      })
+      .catch(err => {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      });
+    return;
+  }
+
+  // Real-time Server-Sent Events stream
+  if (pathname === '/api/events' && method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive'
+    });
+    res.write(`data: ${JSON.stringify({ type: 'connected', totalJobs: readJobs().length, ...getSyncStatus() })}\n\n`);
+    sseClients.add(res);
+
+    const keepAlive = setInterval(() => {
+      try { res.write(': ping\n\n'); } catch (e) {}
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      sseClients.delete(res);
+    });
+    return;
+  }
+
+  // Sync status endpoint
+  if (pathname === '/api/sync-status' && method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ totalJobs: readJobs().length, ...getSyncStatus() }));
+    return;
+  }
+
+  // Trigger automated crawler (LinkedIn + Instagram real-time)
+  if (pathname === '/api/sync' && method === 'POST') {
+    runCrawlerSync({
+      includeInstagram: true,
+      onComplete: () => broadcastJobsUpdated('instagram-sync')
+    })
+      .then(result => {
+        broadcastJobsUpdated('manual-sync');
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(result));
       })
@@ -224,4 +308,32 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Karirku Engine aktif di http://localhost:${PORT}`);
+
+  // Watch jobs.json for any updates and push real-time to connected browsers
+  fs.watchFile(JOBS_FILE, { interval: 2000 }, (curr, prev) => {
+    if (curr.mtimeMs !== prev.mtimeMs) {
+      broadcastJobsUpdated('file-change');
+    }
+  });
+
+  // Auto-sync LinkedIn real-time setiap 15 menit
+  setInterval(() => {
+    console.log('[AUTO-SYNC] Menjalankan sinkronisasi LinkedIn terjadwal...');
+    runCrawlerSync({ includeInstagram: false })
+      .then(() => broadcastJobsUpdated('auto-linkedin'))
+      .catch(err => console.error('[AUTO-SYNC ERR]', err.message));
+  }, 15 * 60 * 1000);
+
+  // Auto-scrape Instagram following feeds setiap 60 menit
+  setInterval(() => {
+    console.log('[AUTO-SYNC] Menjalankan scraping Instagram terjadwal...');
+    triggerInstagramScrape(() => broadcastJobsUpdated('auto-instagram'));
+  }, 60 * 60 * 1000);
+
+  // Warm sync saat server baru menyala (5 detik setelah boot)
+  setTimeout(() => {
+    runCrawlerSync({ includeInstagram: false })
+      .then(() => broadcastJobsUpdated('startup-sync'))
+      .catch(err => console.error('[STARTUP-SYNC ERR]', err.message));
+  }, 5000);
 });

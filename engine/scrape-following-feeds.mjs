@@ -1,4 +1,4 @@
-import puppeteer from 'puppeteer-core';
+﻿import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -6,7 +6,10 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const { getChromePath, getChromeArgs } = require('./chrome-config.js');
+const CHROME_PATH = getChromePath();
 const JOBS_FILE = path.join(__dirname, '../data/jobs.json');
 const USER_DATA_DIR = path.join(process.env.LOCALAPPDATA || 'C:\\temp', 'Karirku_IG_Profile');
 const FOLLOWING_FILE = path.join(__dirname, 'following.json');
@@ -56,26 +59,35 @@ function cleanPostCaption(caption, postUrl, posterImage, account) {
   const mainText = contentLines.join('\n') || caption;
   let firstLine = contentLines[0] || lines[0] || `Lowongan Kerja @${account}`;
 
-  firstLine = firstLine.replace(/^#Lowongan\s+/i, '').replace(/#\w+/g, '').replace(/^[\*•\-\s]+/, '').trim();
+  firstLine = firstLine
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/^#Lowongan\s+/i, '')
+    .replace(/#\w+/g, '')
+    .replace(/^(?:we are hiring[:\s]*|lowongan kerja terbaru[:\s]*|internship alert[!:\s]*|resmi[!:\s]*)/i, '')
+    .replace(/[!]+/g, '')
+    .replace(/^[\*•\-\s]+/, '')
+    .trim();
 
-  // Ekstrak nama perusahaan
-  let company = `@${account} (Instagram Partner)`;
-  const compMatch = firstLine.match(/(PT\s+[A-Za-z0-9\s&()]+|Kementerian\s+[A-Za-z0-9\s&()]+|BUMN\s+[A-Za-z0-9\s&()]+|Bank\s+[A-Za-z0-9\s&()]+|RS\s+[A-Za-z0-9\s&()]+)/i);
+  // Ekstrak nama perusahaan dari caption penuh agar tidak tampil @username
+  let company = account.replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const compMatch = mainText.match(/(PT\.?\s+[A-Za-z0-9\s&]+|CV\.?\s+[A-Za-z0-9\s&]+|Kementerian\s+[A-Za-z0-9\s&]+|Bank\s+[A-Za-z0-9\s&]+)/i);
   if (compMatch) {
-    company = compMatch[1].split(',')[0].split('(')[0].trim();
+    company = compMatch[1].split(/[,\n(]/)[0].trim();
   }
 
-  // Ringkas judul
+  // Seragamkan format judul (singkat, rapi, tanpa emoji/tanda kurung/ALL CAPS)
   let title = firstLine;
   title = title.replace(/\.\.\.$/, '');
   title = title.replace(/,\s*(?:Info Terbaru|Dibuka Mulai|Rekrutmen|Terbuka|Total).*$/i, '');
-  title = title.replace(/\([^)]*$/i, '');
-  title = title.replace(/\s*\((?:Total|Info|Terbuka|Min\.|Group|Per|SMA|D3|S1)[^)]*\)/gi, '');
+  title = title.replace(/\([^)]*\)/g, '').replace(/\([^)]*$/i, '').replace(/\[[^\]]*\]/g, '');
   title = title.replace(/\s*\|.*$/i, '');
-  title = title.replace(/,\s*$/, '').trim();
+  title = title.replace(/,\s*$/, '').replace(/\s+/g, ' ').trim();
 
+  if (title === title.toUpperCase() && title.length > 5) {
+    title = title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+  }
   if (title.length > 55) {
-    title = title.substring(0, 52).trim() + '...';
+    title = title.substring(0, 52).trim();
   }
 
   // Apply url
@@ -86,9 +98,10 @@ function cleanPostCaption(caption, postUrl, posterImage, account) {
   }
 
   const reqs = [];
-  const eduMatch = mainText.match(/(SMA\/SMK|SMA|SMK|D3|S1|S2|Fresh Graduate|Semua Jurusan)/gi);
+  const eduMatch = mainText.match(/\b(SMA\/SMK|SMA|SMK|D3|S1|Fresh Graduate|Semua Jurusan)\b/gi);
   if (eduMatch) {
-    reqs.push(`Kualifikasi: ${Array.from(new Set(eduMatch)).join(', ')}`);
+    const uniq = Array.from(new Map(eduMatch.map(v => [v.toLowerCase(), v])).values());
+    reqs.push(`Kualifikasi: ${uniq.join(', ')}`);
   }
   reqs.push('Persyaratan & info lengkap tertera pada poster resmi');
   reqs.push(`Tautan pendaftaran: ${applyUrl}`);
@@ -153,9 +166,9 @@ async function scrapeAllFollowingFeeds() {
 
   const browser = await puppeteer.launch({
     executablePath: CHROME_PATH,
-    headless: false,
+    headless: 'new',
     userDataDir: USER_DATA_DIR,
-    args: ['--no-first-run', '--disable-extensions']
+    args: getChromeArgs()
   });
 
   const page = await browser.newPage();
@@ -265,21 +278,24 @@ async function scrapeAllFollowingFeeds() {
         currentJobs = [];
       }
 
-      const nonIg = currentJobs.filter(j => !j.id.startsWith('ig-'));
-      // Merge by sourceUrl
+      // Pertahankan semua data yang sudah ada (termasuk judul yang sudah dirapikan),
+      // hanya tambahkan postingan baru yang belum ada berdasarkan sourceUrl
       const map = new Map();
-      for (const item of scrapedList) {
+      for (const item of currentJobs) {
         map.set(item.sourceUrl, item);
       }
-      for (const item of nonIg) {
+
+      const brandNew = [];
+      for (const item of scrapedList) {
         if (!map.has(item.sourceUrl)) {
           map.set(item.sourceUrl, item);
+          brandNew.push(item);
         }
       }
 
-      const finalJobs = Array.from(map.values());
+      const finalJobs = [...brandNew, ...currentJobs];
       fs.writeFileSync(JOBS_FILE, JSON.stringify(finalJobs, null, 2), 'utf-8');
-      console.log(`Database diperbarui: ${finalJobs.length} lowongan total.`);
+      console.log(`Database diperbarui: +${brandNew.length} postingan baru. Total ${finalJobs.length} lowongan.`);
     }
 
   } catch (err) {

@@ -1,20 +1,13 @@
 {
-  "total_ecosystem_sources": 10,
+  "total_ecosystem_sources": 6,
   "social_media": [
-    { "platform": "Instagram", "handle": "@instalowongan", "name": "Info Lowongan Kerja", "focus": "Poster Lowongan Kerja & BUMN Harian", "status": "Live Automated Scraper" },
-    { "platform": "Instagram", "handle": "@magangupdate", "name": "Magang Update ID", "focus": "Poster Magang Startup & FMCG", "status": "Live Automated Scraper" },
-    { "platform": "Instagram", "handle": "@bumn_karir", "name": "BUMN Career Track", "focus": "Poster Rekrutmen Bersama & MAGENTA", "status": "Target Follow" },
-    { "platform": "Instagram", "handle": "@kemnaker", "name": "Kemnaker RI Resmi", "focus": "MagangHub & Lowongan Resmi", "status": "Target Follow" }
+    { "platform": "Instagram", "handle": "@kar1rku (following)", "name": "Akun Loker & Magang Terkurasi", "focus": "Poster Lowongan Kerja, MagangHub, BUMN, CPNS", "status": "Live Automated Scraper" }
   ],
   "web_portals": [
-    { "name": "LinkedIn Jobs Indonesia", "status": "Live Guest API" },
-    { "name": "Glints Indonesia", "status": "Direct Verified Listing" },
-    { "name": "Jobstreet Indonesia", "status": "Direct Verified Listing" },
-    { "name": "Kalibrr Indonesia", "status": "Direct Search API" },
-    { "name": "Dealls Jobs (YC W22)", "status": "Direct Verified Listing" }
-  ],
-  "government_and_bumn": [
-    { "name": "MAGENTA BUMN (FHCI)", "url": "https://magenta.fhcibumn.com" },
-    { "name": "MSIB Kampus Merdeka Kemendikbud", "url": "https://kampusmerdeka.kemdikbud.go.id" }
+    { "name": "LinkedIn Jobs Indonesia", "status": "Live Guest API + Auto Status Verification" },
+    { "name": "Jobstreet Indonesia", "status": "Live Chrome Scraper (Internship & Fresh Graduate)" },
+    { "name": "Glints Indonesia", "status": "Live Chrome Scraper (Magang & Fresh Graduate)" },
+    { "name": "Kalibrr Indonesia", "status": "Live Chrome Scraper (Internship & Entry Level)" },
+    { "name": "Dealls Jobs Indonesia", "status": "Live Explore API + Direct Slug URL" }
   ]
 }
