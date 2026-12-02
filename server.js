@@ -356,15 +356,15 @@ const server = http.createServer((req, res) => {
   fs.readFile(filePath, (err, content) => {
     if (err) {
       if (err.code === 'ENOENT') {
-        fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (err2, fallbackContent) => {
-          if (err2) {
-            res.writeHead(404, { 'Content-Type': 'text/plain' });
-            res.end('404 Not Found');
-          } else {
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            res.end(fallbackContent);
-          }
-        });
+        // Missing assets (.css, .js, images, etc.) -> return 404, never HTML
+        if (ext && ext !== '.html') {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('404 Not Found');
+          return;
+        }
+        // Old/unknown page URLs (e.g. /p/profil.html) -> 301 redirect to homepage
+        res.writeHead(301, { 'Location': '/' });
+        res.end();
       } else {
         res.writeHead(500, { 'Content-Type': 'text/plain' });
         res.end('Server Error');
