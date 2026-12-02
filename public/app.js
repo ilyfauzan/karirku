@@ -1,8 +1,6 @@
 // State
 let allJobs = [];
 let filteredJobs = [];
-let matchScores = {};
-let activeMatchProfile = null; // { major, skills }
 let selectedJob = null;
 let currentPillFilter = 'all';
 let currentPage = 1;
@@ -29,17 +27,6 @@ const btnSync = document.getElementById('btn-sync');
 const jobModal = document.getElementById('job-modal');
 const btnCloseModal = document.getElementById('btn-close-modal');
 const btnModalApply = document.getElementById('btn-modal-apply');
-
-const matchModal = document.getElementById('match-modal');
-const btnMatchModal = document.getElementById('btn-match-modal');
-const btnCloseMatchModal = document.getElementById('btn-close-match-modal');
-const btnCancelMatch = document.getElementById('btn-cancel-match');
-const btnSubmitMatch = document.getElementById('btn-submit-match');
-const inputMajor = document.getElementById('input-major');
-const inputSkills = document.getElementById('input-skills');
-const matchActiveBanner = document.getElementById('match-active-banner');
-const matchKeywordsLabel = document.getElementById('match-keywords-label');
-const btnResetMatch = document.getElementById('btn-reset-match');
 
 // Escape HTML to prevent DOM XSS from external scraped job data
 function escapeHtml(str) {
@@ -204,7 +191,6 @@ function mergeLiveStore() {
     }
   });
   if (extra.length) allJobs = [...extra, ...allJobs];
-  if (activeMatchProfile) computeMatchScores(activeMatchProfile.major, activeMatchProfile.skills);
 }
 
 // Apply Client-Side Filtering
@@ -330,11 +316,6 @@ function applyFilters() {
     filteredJobs.sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
   }
 
-  // Sort by match score if active
-  if (Object.keys(matchScores).length > 0) {
-    filteredJobs.sort((a, b) => (matchScores[b.id] || 0) - (matchScores[a.id] || 0));
-  }
-
   currentPage = 1;
   renderJobs(filteredJobs);
 }
@@ -367,7 +348,6 @@ function renderJobs(jobs) {
     const typeClass = isIntern ? 'tag-blue' : 'tag-gray';
     const initials = escapeHtml(getCompanyInitials(job.company));
     const shortSource = escapeHtml(getShortSource(job.source));
-    const matchScore = Number(matchScores[job.id]) || 0;
     const cleanLoc = escapeHtml(job.location ? job.location.split('/')[0].trim() : 'Indonesia');
     const mode = escapeHtml(job.workMode ? job.workMode.split('/')[0].trim() : '');
     const selected = selectedJob && selectedJob.id === job.id ? ' selected' : '';
@@ -383,7 +363,6 @@ function renderJobs(jobs) {
             <span class="tag ${typeClass}">${typeLabel}</span>
             <span class="tag tag-outline">${cleanLoc}</span>
             ${mode ? `<span class="tag tag-outline">${mode}</span>` : ''}
-            ${matchScore ? `<span class="tag tag-match">${matchScore}% Cocok</span>` : ''}
           </div>
         </div>
         <div class="job-side">
@@ -742,106 +721,6 @@ if (btnToggleFilter && filterPanelEl) {
   });
 }
 
-// Profile Match Modal
-btnMatchModal.addEventListener('click', () => {
-  if (matchModal.style.display === 'flex') return;
-  matchModal.style.display = 'flex';
-  lockScroll('match');
-  pushModalState('match');
-});
-function hideMatchModal() {
-  matchModal.style.display = 'none';
-  unlockScroll('match');
-}
-function closeMatchModal() {
-  if (modalHistory === 'match') { history.back(); return; }
-  hideMatchModal();
-}
-btnCloseMatchModal.addEventListener('click', closeMatchModal);
-btnCancelMatch.addEventListener('click', closeMatchModal);
-
-function computeMatchScores(major, skills) {
-  const majorHits = major ? findMajors(major) : [];
-  const majorKws = [...new Set(majorHits.flatMap(m => m.kw))];
-  const majorAliases = [...new Set(majorHits.flatMap(m => m.aliases).filter(a => a.length >= 4))];
-  const rawMajorTokens = major
-    ? major.toLowerCase().split(/[\s,/&]+/).filter(t => t.length > 2 && !['jurusan', 'prodi', 'fakultas', 'teknik', 'ilmu', 'pendidikan', 'sarjana'].includes(t))
-    : [];
-  const skillTokens = skills
-    ? skills.toLowerCase().split(/[,;\n]+/).map(s => s.trim()).filter(s => s.length >= 2)
-    : [];
-
-  const scores = {};
-  for (const job of allJobs) {
-    const title = (job.title || '').toLowerCase();
-    const reqText = Array.isArray(job.requirements) ? job.requirements.join(' ') : '';
-    const body = `${job.description || ''} ${reqText}`.toLowerCase();
-    const full = `${title} ${body}`;
-
-    let pts = 0;
-
-    // 1. Kecocokan jurusan (alias bahasa Indonesia/Inggris + kata kunci jabatan terkait)
-    if (majorAliases.some(a => full.includes(a))) pts += 38;
-    let titleKwHits = 0;
-    let bodyKwHits = 0;
-    for (const kw of majorKws) {
-      if (matchesKeyword(title, kw)) titleKwHits++;
-      else if (matchesKeyword(body, kw)) bodyKwHits++;
-    }
-    if (titleKwHits > 0) pts += Math.min(55, 34 + (titleKwHits - 1) * 10);
-    if (bodyKwHits > 0) pts += Math.min(30, 18 + (bodyKwHits - 1) * 6);
-
-    // Fallback kata mentah jika jurusan tidak ada di katalog
-    if (majorHits.length === 0 && rawMajorTokens.length > 0) {
-      for (const tok of rawMajorTokens) {
-        if (title.includes(tok)) pts += 32;
-        else if (body.includes(tok)) pts += 18;
-      }
-    }
-
-    // 2. Kecocokan keahlian / skill
-    if (skillTokens.length > 0) {
-      let matchedSkills = 0;
-      for (const sk of skillTokens) {
-        if (matchesKeyword(title, sk)) { pts += 28; matchedSkills++; }
-        else if (matchesKeyword(body, sk)) { pts += 20; matchedSkills++; }
-      }
-      if (matchedSkills === skillTokens.length) pts += 12;
-    }
-
-    if (pts > 0) {
-      scores[job.id] = Math.min(98, Math.max(35, Math.round(pts)));
-    }
-  }
-  matchScores = scores;
-}
-
-btnSubmitMatch.addEventListener('click', () => {
-  const major = inputMajor.value.trim();
-  const skills = inputSkills.value.trim();
-
-  if (!major && !skills) {
-    alert('Masukkan jurusan atau beberapa keahlian Anda.');
-    return;
-  }
-
-  activeMatchProfile = { major, skills };
-  computeMatchScores(major, skills);
-
-  const labelParts = [major, skills].filter(Boolean);
-  matchActiveBanner.style.display = 'flex';
-  matchKeywordsLabel.textContent = labelParts.join(' • ');
-  closeMatchModal();
-  applyFilters();
-});
-
-btnResetMatch.addEventListener('click', () => {
-  activeMatchProfile = null;
-  matchScores = {};
-  matchActiveBanner.style.display = 'none';
-  applyFilters();
-});
-
 // Modal Close
 function hideJobModal() {
   jobModal.style.display = 'none';
@@ -854,19 +733,16 @@ function closeJobModal() {
 btnCloseModal.addEventListener('click', closeJobModal);
 window.addEventListener('click', (e) => {
   if (e.target === jobModal && window.innerWidth < 1024) closeJobModal();
-  if (e.target === matchModal) closeMatchModal();
 });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (window.innerWidth < 1024 && jobModal.style.display === 'flex') closeJobModal();
-    if (matchModal.style.display === 'flex') closeMatchModal();
   }
 });
 
 // Android/browser back button closes the open modal instead of leaving the page
 window.addEventListener('popstate', () => {
   modalHistory = null;
-  if (matchModal.style.display === 'flex') hideMatchModal();
   if (window.innerWidth < 1024 && jobModal.style.display === 'flex') hideJobModal();
 });
 
