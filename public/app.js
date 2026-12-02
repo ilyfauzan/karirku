@@ -541,12 +541,14 @@ if (filterPillsContainer) {
 // Search Listeners (Local instant + Real-time remote fetch)
 let searchDebounce;
 let liveSearchDebounce;
+let livePollTimer;
 let searchSeq = 0;
 
 async function triggerLiveSearch(query, attempt = 0) {
   query = (query || '').trim();
   if (!query || query.length < 3) return;
   const qKey = normQ(query);
+  if (attempt === 0) clearTimeout(livePollTimer);
   const mySeq = attempt === 0 ? ++searchSeq : searchSeq;
   const startedAt = Date.now();
   liveSearching++;
@@ -619,7 +621,8 @@ async function triggerLiveSearch(query, attempt = 0) {
       if (!keepBlockingLoader) {
         feedCount.textContent = `${filteredJobs.length} lowongan • memuat Glints & Jobstreet...`;
       }
-      setTimeout(() => {
+      clearTimeout(livePollTimer);
+      livePollTimer = setTimeout(() => {
         const now = normQ(searchInput.value);
         if (mySeq === searchSeq && (now === qKey || now === '')) triggerLiveSearch(query, attempt + 1);
       }, retryLater);
@@ -631,6 +634,7 @@ searchInput.addEventListener('input', () => {
   btnClearSearch.style.display = val ? 'inline-flex' : 'none';
   clearTimeout(searchDebounce);
   clearTimeout(liveSearchDebounce);
+  clearTimeout(livePollTimer);
 
   if (val.length >= 3) {
     setSearchLoading(true, `Mencari "${val}" di Jobstreet, Glints, Kalibrr, Dealls & LinkedIn...`);
@@ -780,8 +784,13 @@ function connectRealtimeEvents() {
     try {
       const payload = JSON.parse(event.data);
       if (payload.type === 'jobs-updated') {
+        if (payload.reason === 'live-search') {
+          // Ditangani langsung oleh hasil fetch triggerLiveSearch agar tidak memuat ulang dua kali
+          return;
+        }
         if (payload.reason === 'live-search-portals' && searchInput.value.trim().length >= 3) {
-          triggerLiveSearch(searchInput.value.trim());
+          // Update diam-diam di background (attempt = 1) tanpa menampilkan ulang loading bar
+          if (!isSearchLoading) triggerLiveSearch(searchInput.value.trim(), 1);
         } else {
           loadJobs();
         }
