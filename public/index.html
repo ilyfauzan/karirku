@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Karirku — Cari Lowongan Magang & Fresh Graduate Indonesia</title>
   <meta name="description" content="Cari lowongan magang dan kerja fresh graduate seluruh jurusan & kota di Indonesia dari Jobstreet, Glints, Kalibrr, Dealls, LinkedIn, dan Instagram dalam satu tempat.">
   <meta name="keywords" content="karirku, lowongan kerja fresh graduate, magang indonesia, loker mahasiswa, loker semua jurusan, jobstreet, glints, kalibrr, dealls, linkedin">
@@ -39,11 +39,11 @@
       </div>
       
       <div class="header-actions">
-        <button id="btn-sync" class="btn btn-ghost" title="Perbarui lowongan dari web & sosmed">
+        <button id="btn-sync" class="btn btn-ghost" type="button" aria-label="Sinkronkan lowongan" title="Perbarui lowongan dari web & sosmed">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
           <span>Sinkronkan</span>
         </button>
-        <button id="btn-match-modal" class="btn btn-solid">
+        <button id="btn-match-modal" class="btn btn-solid" type="button" aria-label="Cocokkan profil">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></svg>
           <span>Cocokkan Profil</span>
         </button>
@@ -58,8 +58,8 @@
       <h2 class="hero-title">Temukan magang &amp; kerja pertamamu</h2>
       <div class="search-bar">
         <svg class="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="search-input" placeholder="Cari posisi, perusahaan, atau jurusan (contoh: Hukum, Sistem Informasi, Desain)">
-        <button id="btn-clear-search" class="btn-clear" style="display: none;">&times;</button>
+        <input type="text" id="search-input" placeholder="Cari jurusan, posisi, perusahaan" enterkeyhint="search" autocomplete="off" aria-label="Cari lowongan">
+        <button id="btn-clear-search" class="btn-clear" type="button" aria-label="Hapus pencarian" style="display: none;">&times;</button>
         <span class="search-divider"></span>
         <select id="filter-city" class="select-inline" aria-label="Kota">
           <option value="All">Semua Kota</option>
@@ -135,75 +135,81 @@
     </section>
 
     <!-- Jobstreet/Kalibrr-style detail pane (modal on mobile) -->
-    <aside id="job-modal" class="modal-overlay detail-pane is-empty" style="display: none;">
+    <aside id="job-modal" class="modal-overlay detail-pane is-empty" style="display: none;" role="dialog" aria-modal="true" aria-label="Detail lowongan">
       <div class="modal-card">
-        <button id="btn-close-modal" class="modal-close">&times;</button>
+        <button id="btn-close-modal" class="modal-close" type="button" aria-label="Tutup detail">&times;</button>
         <div class="detail-placeholder">Pilih lowongan untuk melihat detailnya</div>
 
-        <div class="modal-header">
-          <div class="detail-head">
-            <div id="modal-avatar" class="company-avatar company-avatar-lg">CO</div>
-            <div>
-              <h2 id="modal-title">Position Title</h2>
-              <div id="modal-company" class="modal-company">Company Name</div>
+        <div class="modal-scroll">
+          <div class="modal-header">
+            <div class="detail-head">
+              <div id="modal-avatar" class="company-avatar company-avatar-lg">CO</div>
+              <div class="detail-head-text">
+                <h2 id="modal-title">Position Title</h2>
+                <div id="modal-company" class="modal-company">Company Name</div>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <span id="modal-type" class="tag tag-blue">Magang</span>
+              <span id="modal-source-badge" class="tag tag-source">Instagram</span>
+              <span id="modal-mode" class="tag tag-gray">WFO</span>
+            </div>
+
+            <div class="modal-quick-info">
+              <div><span class="info-label">Lokasi</span><strong id="modal-location">-</strong></div>
+              <div><span class="info-label">Batas</span><strong id="modal-deadline">-</strong></div>
             </div>
           </div>
 
-          <div class="chip-row">
-            <span id="modal-type" class="tag tag-blue">Magang</span>
-            <span id="modal-source-badge" class="tag tag-source">Instagram</span>
-            <span id="modal-mode" class="tag tag-gray">WFO</span>
+          <div class="modal-body">
+            <div id="modal-poster-wrap" class="modal-poster-container" style="display: none;">
+              <img id="modal-poster-img" src="" alt="Poster Lowongan" class="modal-poster-img">
+            </div>
+            <h4 class="section-label">Deskripsi</h4>
+            <p id="modal-desc" class="modal-desc"></p>
+            <h4 class="section-label">Kualifikasi</h4>
+            <ul id="modal-reqs" class="modal-reqs"></ul>
+            <div class="modal-source-row">
+              <span class="info-label">Sumber Asli</span>
+              <a id="modal-source-url" href="#" target="_blank" rel="noopener noreferrer" class="link-external">
+                <span id="modal-source-name">Platform</span> ↗
+              </a>
+            </div>
           </div>
+        </div>
 
-          <div class="modal-quick-info">
-            <div><span class="info-label">Lokasi</span><strong id="modal-location">-</strong></div>
-            <div><span class="info-label">Batas</span><strong id="modal-deadline">-</strong></div>
-          </div>
-
+        <div class="modal-footer modal-footer-apply">
           <a id="btn-modal-apply" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-full">
             Lamar Sekarang &rarr;
           </a>
-        </div>
-
-        <div class="modal-body">
-          <div id="modal-poster-wrap" class="modal-poster-container" style="display: none;">
-            <img id="modal-poster-img" src="" alt="Poster Lowongan" class="modal-poster-img">
-          </div>
-          <h4 class="section-label">Deskripsi</h4>
-          <p id="modal-desc" class="modal-desc"></p>
-          <h4 class="section-label">Kualifikasi</h4>
-          <ul id="modal-reqs" class="modal-reqs"></ul>
-          <div class="modal-source-row">
-            <span class="info-label">Sumber Asli</span>
-            <a id="modal-source-url" href="#" target="_blank" rel="noopener noreferrer" class="link-external">
-              <span id="modal-source-name">Platform</span> ↗
-            </a>
-          </div>
         </div>
       </div>
     </aside>
   </main>
   <!-- Profile Match Modal -->
-  <div id="match-modal" class="modal-overlay" style="display: none;">
+  <div id="match-modal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Cocokkan profil">
     <div class="modal-card modal-compact">
-      <button id="btn-close-match-modal" class="modal-close">&times;</button>
-      <div class="modal-header">
-        <h2>Cocokkan Profil</h2>
-        <p class="modal-sub">Masukkan jurusan atau keahlian Anda untuk menghitung skor kesesuaian (%) pada setiap lowongan.</p>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="input-major">Jurusan / Pendidikan</label>
-          <input type="text" id="input-major" class="input-clean" placeholder="Contoh: Teknik Informatika, DKV, Akuntansi">
+      <button id="btn-close-match-modal" class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      <div class="modal-scroll">
+        <div class="modal-header">
+          <h2>Cocokkan Profil</h2>
+          <p class="modal-sub">Masukkan jurusan atau keahlian Anda untuk menghitung skor kesesuaian (%) pada setiap lowongan.</p>
         </div>
-        <div class="form-group">
-          <label for="input-skills">Keahlian (Pisahkan koma)</label>
-          <input type="text" id="input-skills" class="input-clean" placeholder="Contoh: Excel, Figma, React, Social Media">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="input-major">Jurusan / Pendidikan</label>
+            <input type="text" id="input-major" class="input-clean" placeholder="Contoh: Teknik Informatika, DKV, Akuntansi">
+          </div>
+          <div class="form-group">
+            <label for="input-skills">Keahlian (Pisahkan koma)</label>
+            <input type="text" id="input-skills" class="input-clean" placeholder="Contoh: Excel, Figma, React, Social Media">
+          </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btn-cancel-match" class="btn btn-ghost">Batal</button>
-        <button id="btn-submit-match" class="btn btn-solid">Terapkan Pencocokan</button>
+        <button id="btn-cancel-match" class="btn btn-ghost" type="button">Batal</button>
+        <button id="btn-submit-match" class="btn btn-solid" type="button">Terapkan Pencocokan</button>
       </div>
     </div>
   </div>

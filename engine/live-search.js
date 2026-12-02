@@ -1,4 +1,4 @@
-const fs = require('fs');
+﻿const fs = require('fs');
 const path = require('path');
 const { scrapeLinkedInJobs, cleanText } = require('./live-scraper');
 const { getChromePath, getChromeArgs } = require('./chrome-config');
@@ -587,7 +587,47 @@ function searchChromePortals(terms, cacheKey, onComplete, ctx) {
 }
 
 // ---------- Main entry ----------
-async function searchJobsLive(query, onPortalComplete) {
+// Background LinkedIn phase: role-terms + page 2 (slower, throttled) -> never blocks the first response
+const liPending = new Set();
+function isBackgroundBusy(cacheKey) {
+  return chromePending.has(cacheKey) || liPending.has(cacheKey);
+}
+
+async function backgroundLinkedIn(rawTerm, roleTerms, cacheKey, onComplete, ctx) {
+  if (liPending.has(cacheKey)) return;
+  liPending.add(cacheKey);
+  try {
+    const plan = [[rawTerm, 1], ...roleTerms.slice(0, 2).map(t => [t, 0])];
+    const items = [];
+    for (const [term, page] of plan) {
+      const list = await linkedInSafe(term, page);
+      list.forEach(j => { j._term = term.toLowerCase(); });
+      items.push(...list);
+    }
+    const known = new Set((searchResultsCache.get(cacheKey) || []).map(j => j.sourceUrl));
+    const fresh = items.filter(j => j.sourceUrl && !known.has(j.sourceUrl));
+    await pool(fresh.slice(0, 15), 3, enrichLinkedIn);
+    const added = saveLiveSearchCache(cacheKey, filterRelevant(fresh, ctx));
+    console.log(`[LIVE-SEARCH LINKEDIN-BG] "${rawTerm}" -> +${added.length} relevan`);
+    if (added.length > 0 && typeof onComplete === 'function') onComplete(added);
+  } catch (e) {
+    console.error('[LIVE-SEARCH LINKEDIN-BG ERR]', e.message);
+  } finally {
+    liPending.delete(cacheKey);
+  }
+}
+
+// Same query typed twice / retried by the browser while the first search is still running -> share it
+const inflightSearches = new Map();
+function searchJobsLive(query, onPortalComplete) {
+  const key = (query || '').trim().toLowerCase();
+  if (inflightSearches.has(key)) return inflightSearches.get(key);
+  const p = searchJobsLiveImpl(query, onPortalComplete).finally(() => inflightSearches.delete(key));
+  inflightSearches.set(key, p);
+  return p;
+}
+
+async function searchJobsLiveImpl(query, onPortalComplete) {
   const cleanQuery = (query || '').trim();
   if (cleanQuery.length < 2) return { query: cleanQuery, addedCount: 0, liveJobs: [] };
 
@@ -595,7 +635,7 @@ async function searchJobsLive(query, onPortalComplete) {
   const lastFetched = queryCache.get(cacheKey);
   if (lastFetched && Date.now() - lastFetched < 2 * 60 * 1000) {
     const cachedJobs = stripInternal(sortByRelevance(searchResultsCache.get(cacheKey) || []));
-    return { query: cleanQuery, cached: true, addedCount: 0, liveJobs: cachedJobs, chromeSearching: chromePending.has(cacheKey) };
+    return { query: cleanQuery, cached: true, addedCount: 0, liveJobs: cachedJobs, chromeSearching: isBackgroundBusy(cacheKey) };
   }
   queryCache.set(cacheKey, Date.now());
   capMap(queryCache, 50);
@@ -609,8 +649,8 @@ async function searchJobsLive(query, onPortalComplete) {
   // 1. Fast phase (HTTP): LinkedIn + Dealls + Kalibrr for every term
   const perTerm = await Promise.all(terms.map(async (term, i) => {
     const [li0, li1, dl, kl] = await Promise.allSettled([
-      i <= 2 ? linkedInSafe(term, 0) : Promise.resolve([]),
-      i === 0 ? linkedInSafe(term, 1) : Promise.resolve([]),
+      i === 0 ? linkedInSafe(term, 0) : Promise.resolve([]),
+      Promise.resolve([]),
       withTimeout(searchDeallsLive(term), 15000, 'dealls'),
       withTimeout(searchKalibrrApi(term), 15000, 'kalibrr')
     ]);
@@ -650,12 +690,13 @@ async function searchJobsLive(query, onPortalComplete) {
   // 4. Background: Glints + Jobstreet through headless Chrome (raw text + top role terms)
   const chromeTerms = ctx.isAll ? terms : [...new Set([cleanQuery, ...ctx.roleTerms.slice(0, 2)])];
   searchChromePortals(chromeTerms, cacheKey, onPortalComplete, ctx);
+  if (!ctx.isAll) backgroundLinkedIn(cleanQuery, ctx.roleTerms, cacheKey, onPortalComplete, ctx);
 
   return {
     query: cleanQuery,
     addedCount: newlyAdded.length,
     liveJobs: stripInternal(sortByRelevance(searchResultsCache.get(cacheKey) || newlyAdded)),
-    chromeSearching: chromePending.has(cacheKey)
+    chromeSearching: isBackgroundBusy(cacheKey)
   };
 }
 

@@ -1,4 +1,4 @@
-// State
+﻿// State
 let allJobs = [];
 let filteredJobs = [];
 let matchScores = {};
@@ -59,6 +59,42 @@ function safeUrl(raw) {
   } catch (e) {
     return '#';
   }
+}
+
+// ---------- Modal helpers: iOS-safe scroll lock + Android back button ----------
+const scrollLocks = new Set();
+let scrollLockY = 0;
+let modalHistory = null; // 'job' | 'match' while a history entry belongs to an open modal
+
+function lockScroll(name) {
+  if (scrollLocks.has(name)) return;
+  if (scrollLocks.size === 0) {
+    scrollLockY = window.scrollY;
+    const s = document.body.style;
+    s.position = 'fixed';
+    s.top = `-${scrollLockY}px`;
+    s.left = '0';
+    s.right = '0';
+    s.width = '100%';
+  }
+  scrollLocks.add(name);
+}
+
+function unlockScroll(name) {
+  if (!scrollLocks.delete(name)) return;
+  if (scrollLocks.size === 0) {
+    const s = document.body.style;
+    s.position = '';
+    s.top = '';
+    s.left = '';
+    s.right = '';
+    s.width = '';
+    window.scrollTo({ top: scrollLockY, behavior: 'instant' });
+  }
+}
+
+function pushModalState(name) {
+  try { history.pushState({ modal: name }, ''); modalHistory = name; } catch (e) { modalHistory = null; }
 }
 
 // Generate 2-letter Initials for Company Avatar
@@ -364,7 +400,13 @@ function renderJobs(jobs) {
 function goToPage(page) {
   currentPage = page;
   renderJobs(filteredJobs);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const anchor = document.querySelector('.feed-bar');
+  if (anchor) {
+    const offset = window.innerWidth < 1024 ? 72 : 88;
+    window.scrollTo({ top: Math.max(0, anchor.getBoundingClientRect().top + window.scrollY - offset), behavior: 'smooth' });
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function renderPagination(totalItems) {
@@ -431,7 +473,8 @@ window.openJobDetail = function(jobId) {
     reqListEl.appendChild(li);
   });
   jobModal.classList.remove('is-empty');
-  jobModal.querySelector('.modal-card').scrollTop = 0;
+  const detailScroller = jobModal.querySelector('.modal-scroll');
+  if (detailScroller) detailScroller.scrollTop = 0;
   document.querySelectorAll('.job-item').forEach(el => el.classList.toggle('selected', el.dataset.id === jobId));
 
   // Poster Image Preview (clean)
@@ -466,8 +509,12 @@ window.openJobDetail = function(jobId) {
     btnModalApply.innerHTML = 'Lamar Sekarang &rarr;';
   }
 
+  const wasOpen = jobModal.style.display === 'flex';
   jobModal.style.display = 'flex';
-  if (window.innerWidth < 1024) document.body.style.overflow = 'hidden';
+  if (window.innerWidth < 1024) {
+    lockScroll('job');
+    if (!wasOpen) pushModalState('job');
+  }
 };
 
 // Delegated click listener for job cards (avoids inline onclick XSS vector)
@@ -530,7 +577,14 @@ async function triggerLiveSearch(query, attempt = 0) {
   let retryLater = false;
   let keepBlockingLoader = false;
   try {
-    const res = await fetch(`/api/search-live?q=${encodeURIComponent(query)}`);
+    const ctrl = new AbortController();
+    const abortTimer = setTimeout(() => ctrl.abort(), 30000);
+    let res;
+    try {
+      res = await fetch(`/api/search-live?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(abortTimer);
+    }
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const live = data.liveJobs || [];
@@ -683,12 +737,18 @@ if (btnToggleFilter && filterPanelEl) {
 
 // Profile Match Modal
 btnMatchModal.addEventListener('click', () => {
+  if (matchModal.style.display === 'flex') return;
   matchModal.style.display = 'flex';
-  document.body.style.overflow = 'hidden';
+  lockScroll('match');
+  pushModalState('match');
 });
-function closeMatchModal() {
+function hideMatchModal() {
   matchModal.style.display = 'none';
-  document.body.style.overflow = '';
+  unlockScroll('match');
+}
+function closeMatchModal() {
+  if (modalHistory === 'match') { history.back(); return; }
+  hideMatchModal();
 }
 btnCloseMatchModal.addEventListener('click', closeMatchModal);
 btnCancelMatch.addEventListener('click', closeMatchModal);
@@ -737,9 +797,13 @@ btnResetMatch.addEventListener('click', () => {
 });
 
 // Modal Close
-function closeJobModal() {
+function hideJobModal() {
   jobModal.style.display = 'none';
-  document.body.style.overflow = '';
+  unlockScroll('job');
+}
+function closeJobModal() {
+  if (modalHistory === 'job') { history.back(); return; }
+  hideJobModal();
 }
 btnCloseModal.addEventListener('click', closeJobModal);
 window.addEventListener('click', (e) => {
@@ -753,6 +817,38 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Android/browser back button closes the open modal instead of leaving the page
+window.addEventListener('popstate', () => {
+  modalHistory = null;
+  if (matchModal.style.display === 'flex') hideMatchModal();
+  if (window.innerWidth < 1024 && jobModal.style.display === 'flex') hideJobModal();
+});
+
+// Rotate phone / resize window: keep detail pane and modal state consistent
+let wasDesktop = window.innerWidth >= 1024;
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const isDesktop = window.innerWidth >= 1024;
+    if (isDesktop === wasDesktop) return;
+    wasDesktop = isDesktop;
+    if (!isDesktop) {
+      if (jobModal.style.display === 'flex') {
+        modalHistory = modalHistory === 'job' ? null : modalHistory;
+        hideJobModal();
+      }
+    } else {
+      unlockScroll('job');
+      if (selectedJob) {
+        jobModal.style.display = 'flex';
+        jobModal.classList.remove('is-empty');
+      } else if (!isSearchLoading) {
+        renderJobs(filteredJobs);
+      }
+    }
+  }, 150);
+});
 // Real-time SSE listener
 function connectRealtimeEvents() {
   if (typeof EventSource === 'undefined') return;
