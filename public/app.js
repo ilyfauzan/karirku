@@ -2,6 +2,7 @@
 let allJobs = [];
 let filteredJobs = [];
 let matchScores = {};
+let activeMatchProfile = null; // { major, skills }
 let selectedJob = null;
 let currentPillFilter = 'all';
 let currentPage = 1;
@@ -203,6 +204,7 @@ function mergeLiveStore() {
     }
   });
   if (extra.length) allJobs = [...extra, ...allJobs];
+  if (activeMatchProfile) computeMatchScores(activeMatchProfile.major, activeMatchProfile.skills);
 }
 
 // Apply Client-Side Filtering
@@ -753,7 +755,63 @@ function closeMatchModal() {
 btnCloseMatchModal.addEventListener('click', closeMatchModal);
 btnCancelMatch.addEventListener('click', closeMatchModal);
 
-btnSubmitMatch.addEventListener('click', async () => {
+function computeMatchScores(major, skills) {
+  const majorHits = major ? findMajors(major) : [];
+  const majorKws = [...new Set(majorHits.flatMap(m => m.kw))];
+  const majorAliases = [...new Set(majorHits.flatMap(m => m.aliases).filter(a => a.length >= 4))];
+  const rawMajorTokens = major
+    ? major.toLowerCase().split(/[\s,/&]+/).filter(t => t.length > 2 && !['jurusan', 'prodi', 'fakultas', 'teknik', 'ilmu', 'pendidikan', 'sarjana'].includes(t))
+    : [];
+  const skillTokens = skills
+    ? skills.toLowerCase().split(/[,;\n]+/).map(s => s.trim()).filter(s => s.length >= 2)
+    : [];
+
+  const scores = {};
+  for (const job of allJobs) {
+    const title = (job.title || '').toLowerCase();
+    const reqText = Array.isArray(job.requirements) ? job.requirements.join(' ') : '';
+    const body = `${job.description || ''} ${reqText}`.toLowerCase();
+    const full = `${title} ${body}`;
+
+    let pts = 0;
+
+    // 1. Kecocokan jurusan (alias bahasa Indonesia/Inggris + kata kunci jabatan terkait)
+    if (majorAliases.some(a => full.includes(a))) pts += 38;
+    let titleKwHits = 0;
+    let bodyKwHits = 0;
+    for (const kw of majorKws) {
+      if (matchesKeyword(title, kw)) titleKwHits++;
+      else if (matchesKeyword(body, kw)) bodyKwHits++;
+    }
+    if (titleKwHits > 0) pts += Math.min(55, 34 + (titleKwHits - 1) * 10);
+    if (bodyKwHits > 0) pts += Math.min(30, 18 + (bodyKwHits - 1) * 6);
+
+    // Fallback kata mentah jika jurusan tidak ada di katalog
+    if (majorHits.length === 0 && rawMajorTokens.length > 0) {
+      for (const tok of rawMajorTokens) {
+        if (title.includes(tok)) pts += 32;
+        else if (body.includes(tok)) pts += 18;
+      }
+    }
+
+    // 2. Kecocokan keahlian / skill
+    if (skillTokens.length > 0) {
+      let matchedSkills = 0;
+      for (const sk of skillTokens) {
+        if (matchesKeyword(title, sk)) { pts += 28; matchedSkills++; }
+        else if (matchesKeyword(body, sk)) { pts += 20; matchedSkills++; }
+      }
+      if (matchedSkills === skillTokens.length) pts += 12;
+    }
+
+    if (pts > 0) {
+      scores[job.id] = Math.min(98, Math.max(35, Math.round(pts)));
+    }
+  }
+  matchScores = scores;
+}
+
+btnSubmitMatch.addEventListener('click', () => {
   const major = inputMajor.value.trim();
   const skills = inputSkills.value.trim();
 
@@ -762,35 +820,18 @@ btnSubmitMatch.addEventListener('click', async () => {
     return;
   }
 
-  btnSubmitMatch.textContent = 'Menghitung...';
-  btnSubmitMatch.disabled = true;
+  activeMatchProfile = { major, skills };
+  computeMatchScores(major, skills);
 
-  try {
-    const res = await fetch('/api/match-cv', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ major, userSkills: skills })
-    });
-    const data = await res.json();
-    
-    matchScores = {};
-    (data.results || []).forEach(item => {
-      matchScores[item.id] = item.matchScore;
-    });
-
-    matchActiveBanner.style.display = 'flex';
-    matchKeywordsLabel.textContent = `"${major || skills}"`;
-    closeMatchModal();
-    applyFilters();
-  } catch (err) {
-    alert('Gagal mencocokkan profil.');
-  } finally {
-    btnSubmitMatch.textContent = 'Terapkan Pencocokan';
-    btnSubmitMatch.disabled = false;
-  }
+  const labelParts = [major, skills].filter(Boolean);
+  matchActiveBanner.style.display = 'flex';
+  matchKeywordsLabel.textContent = labelParts.join(' • ');
+  closeMatchModal();
+  applyFilters();
 });
 
 btnResetMatch.addEventListener('click', () => {
+  activeMatchProfile = null;
   matchScores = {};
   matchActiveBanner.style.display = 'none';
   applyFilters();
