@@ -46,6 +46,7 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 
 /* ---------- Hero ---------- */
 .hero { background: var(--black); color: #fff; padding: 16px 24px 36px; position: relative; overflow: hidden; }
+.hero::after { content: ''; position: absolute; right: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: var(--crimson); opacity: .22; pointer-events: none; }
 .hero-inner { max-width: 880px; margin: 0 auto; text-align: center; position: relative; z-index: 1; }
 .hero-eyebrow { font-size: 13px; color: #bbb; margin-bottom: 10px; text-wrap: balance; }
 .hero-title { font-size: clamp(26px, 4vw, 40px); font-weight: 700; color: #fff; letter-spacing: -0.03em; margin-bottom: 24px; text-wrap: balance; }
