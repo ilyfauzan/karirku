@@ -145,6 +145,31 @@ const server = http.createServer((req, res) => {
     }
 
     let jobs = readJobs();
+
+    // Urutkan dari lowongan paling baru, lalu selang-seling antar portal agar bervariasi
+    const bySource = new Map();
+    const sorted = [...jobs].sort((a, b) => (Date.parse(b.postedAt || 0) || 0) - (Date.parse(a.postedAt || 0) || 0));
+    for (const j of sorted) {
+      const s = (j.source || 'other').split(':')[0].trim().toLowerCase();
+      if (!bySource.has(s)) bySource.set(s, []);
+      bySource.get(s).push(j);
+    }
+    const mixed = [];
+    const buckets = Array.from(bySource.values());
+    let idx = 0;
+    while (mixed.length < sorted.length) {
+      let pushed = false;
+      for (const b of buckets) {
+        if (idx < b.length) {
+          mixed.push(b[idx]);
+          pushed = true;
+        }
+      }
+      if (!pushed) break;
+      idx++;
+    }
+    jobs = mixed;
+
     const { q, category, type, workMode, source } = parsedUrl.query;
 
     if (typeof q === 'string' && q.trim()) {

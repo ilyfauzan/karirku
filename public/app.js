@@ -509,26 +509,28 @@ jobGrid.addEventListener('click', (e) => {
   }
 });
 
-// Sync Crawler Trigger (Quiet, minimal Anti-Slop flow)
-btnSync.addEventListener('click', async () => {
-  const span = btnSync.querySelector('span');
-  btnSync.disabled = true;
-  span.textContent = 'Memperbarui...';
+// Sync Crawler Trigger (if button exists)
+if (btnSync) {
+  btnSync.addEventListener('click', async () => {
+    const span = btnSync.querySelector('span');
+    btnSync.disabled = true;
+    span.textContent = 'Memperbarui...';
 
-  try {
-    const res = await fetch('/api/sync', { method: 'POST' });
-    await res.json();
-    await loadJobs();
-    span.textContent = '✓ Diperbarui';
-  } catch (err) {
-    span.textContent = 'Gagal';
-  } finally {
-    setTimeout(() => {
-      btnSync.disabled = false;
-      span.textContent = 'Perbarui';
-    }, 2000);
-  }
-});
+    try {
+      const res = await fetch('/api/sync', { method: 'POST' });
+      await res.json();
+      await loadJobs();
+      span.textContent = '✓ Diperbarui';
+    } catch (err) {
+      span.textContent = 'Gagal';
+    } finally {
+      setTimeout(() => {
+        btnSync.disabled = false;
+        span.textContent = 'Perbarui';
+      }, 2000);
+    }
+  });
+}
 
 // Quick Pill Filtering
 if (filterPillsContainer) {
@@ -823,10 +825,12 @@ function connectRealtimeEvents() {
         } else {
           loadJobs();
         }
-        const span = btnSync.querySelector('span');
-        if (span && !btnSync.disabled) {
-          span.textContent = '✓ Terbaru';
-          setTimeout(() => { span.textContent = 'Perbarui'; }, 2500);
+        if (btnSync && !btnSync.disabled) {
+          const span = btnSync.querySelector('span');
+          if (span) {
+            span.textContent = '✓ Terbaru';
+            setTimeout(() => { span.textContent = 'Perbarui'; }, 2500);
+          }
         }
       }
     } catch (e) {}
