@@ -317,6 +317,7 @@ function applyFilters() {
   }
 
   currentPage = 1;
+  updateFilterBadge();
   renderJobs(filteredJobs);
 }
 
@@ -718,12 +719,21 @@ btnResetFilters.addEventListener('click', () => {
 // Mobile Filter Toggle
 const filterPanelEl = document.getElementById('filter-panel');
 const btnToggleFilter = document.getElementById('btn-toggle-filter');
+const filterActiveBadge = document.getElementById('filter-active-badge');
+function updateFilterBadge() {
+  if (!filterActiveBadge) return;
+  let count = 0;
+  if (filterMajor && filterMajor.value !== 'All') count++;
+  if (currentPillFilter !== 'all') count++;
+  filterActiveBadge.textContent = String(count);
+  filterActiveBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+}
 if (btnToggleFilter && filterPanelEl) {
   btnToggleFilter.addEventListener('click', () => {
     const open = filterPanelEl.classList.toggle('is-open');
     btnToggleFilter.setAttribute('aria-expanded', String(open));
     const lbl = btnToggleFilter.querySelector('span');
-    if (lbl) lbl.textContent = open ? 'Tutup Filter' : 'Tampilkan Filter';
+    if (lbl) lbl.textContent = open ? 'Selesai' : 'Atur';
   });
 }
 
