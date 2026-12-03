@@ -630,7 +630,7 @@ function renderJobs(jobs) {
           <div class="job-company-name">${escapeHtml(job.company)}</div>
           <div class="job-tags">
             <span class="tag tag-outline">${cleanLoc}</span>
-            <span class="tag tag-source">${shortSource}</span>
+            <span class="tag tag-outline">${shortSource}</span>
           </div>
         </div>
       </article>
