@@ -65,6 +65,9 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 .icon-pin { position: absolute; left: 12px; width: 15px; height: 15px; color: var(--crimson); pointer-events: none; }
 .select-inline { appearance: none; -webkit-appearance: none; border: none; outline: none; background: transparent; padding: 10px 32px 10px 33px; font-weight: 600; font-size: 14px; width: 100%; cursor: pointer; text-overflow: ellipsis; }
 .icon-select-arrow { position: absolute; right: 12px; width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+.btn-search-submit { background: var(--crimson); color: #fff; border: none; border-radius: 999px; padding: 11px 22px; font-weight: 700; font-size: 14px; flex-shrink: 0; transition: background .15s, transform .1s; }
+.btn-search-submit:hover { background: var(--crimson-dark); }
+.btn-search-submit:active { transform: scale(.97); }
 .search-bar:focus-within { box-shadow: 0 0 0 3px var(--crimson), 0 8px 30px rgba(0,0,0,.35); }
 
 .pills-wrapper { margin-top: 20px; }
@@ -267,6 +270,13 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
     font-size: 15px;
     padding: 11px 36px 11px 36px;
   }
+  .btn-search-submit {
+    width: 100%;
+    margin-top: 6px;
+    border-radius: 14px;
+    min-height: 44px;
+    font-size: 15px;
+  }
 
   .main-container { padding: 14px 14px 40px; gap: 14px; }
 
@@ -322,9 +332,9 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
   }
 
   .feed-bar h2 { font-size: 18px; }
-  .job-item { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+  .job-item { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px; }
   .job-title { font-size: 15px; }
-  .job-side { flex-direction: row; align-items: center; justify-content: flex-start; }
+  .job-side { flex-direction: column; align-items: flex-end; justify-content: flex-start; }
   .tag { font-size: 11px; padding: 3px 9px; }
 
   .match-banner { flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; }

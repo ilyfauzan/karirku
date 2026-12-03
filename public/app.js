@@ -525,7 +525,7 @@ btnSync.addEventListener('click', async () => {
   } finally {
     setTimeout(() => {
       btnSync.disabled = false;
-      span.textContent = 'Sinkronkan';
+      span.textContent = 'Perbarui';
     }, 2000);
   }
 });
@@ -656,9 +656,26 @@ searchInput.addEventListener('keydown', (e) => {
     clearTimeout(liveSearchDebounce);
     if (val.length >= 3) {
       triggerLiveSearch(val);
+    } else {
+      applyFilters();
     }
   }
 });
+
+const btnSearchSubmit = document.getElementById('btn-search-submit');
+if (btnSearchSubmit) {
+  btnSearchSubmit.addEventListener('click', () => {
+    const val = searchInput.value.trim();
+    clearTimeout(searchDebounce);
+    clearTimeout(liveSearchDebounce);
+    if (val.length >= 3) {
+      triggerLiveSearch(val);
+    } else {
+      applyFilters();
+    }
+    searchInput.blur();
+  });
+}
 
 btnClearSearch.addEventListener('click', () => {
   clearTimeout(searchDebounce);
@@ -808,8 +825,8 @@ function connectRealtimeEvents() {
         }
         const span = btnSync.querySelector('span');
         if (span && !btnSync.disabled) {
-          span.textContent = '✓ Live Update';
-          setTimeout(() => { span.textContent = 'Sinkronkan'; }, 2500);
+          span.textContent = '✓ Terbaru';
+          setTimeout(() => { span.textContent = 'Perbarui'; }, 2500);
         }
       }
     } catch (e) {}
