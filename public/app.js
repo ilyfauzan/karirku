@@ -620,7 +620,6 @@ function renderJobs(jobs) {
   jobGrid.innerHTML = pageJobs.map(job => {
     const shortSource = escapeHtml(getShortSource(job.source));
     const cleanLoc = escapeHtml(job.location ? job.location.split('/')[0].trim() : 'Indonesia');
-    const mode = escapeHtml(job.workMode ? job.workMode.split('/')[0].trim() : '');
     const selected = selectedJob && selectedJob.id === job.id ? ' selected' : '';
     const safeId = escapeHtml(job.id);
 
@@ -631,11 +630,8 @@ function renderJobs(jobs) {
           <div class="job-company-name">${escapeHtml(job.company)}</div>
           <div class="job-tags">
             <span class="tag tag-outline">${cleanLoc}</span>
-            ${mode ? `<span class="tag tag-outline">${mode}</span>` : ''}
+            <span class="tag tag-source">${shortSource}</span>
           </div>
-        </div>
-        <div class="job-side">
-          <span class="tag tag-source">${shortSource}</span>
         </div>
       </article>
     `;
@@ -713,7 +709,8 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-source-badge').textContent = getShortSource(selectedJob.source);
   document.getElementById('modal-location').textContent = selectedJob.location;
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
-  document.getElementById('modal-mode').textContent = selectedJob.workMode || 'Onsite';
+  const modalModeEl = document.getElementById('modal-mode');
+  if (modalModeEl) modalModeEl.style.display = 'none';
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Deskripsi lengkap tersedia di halaman sumber.';
   const reqListEl = document.getElementById('modal-reqs');
   reqListEl.textContent = '';
