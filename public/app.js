@@ -153,6 +153,268 @@ const { CITIES, CITY_BY_VALUE } = window.KarirCities || { CITIES: [], CITY_BY_VA
   });
   filterMajor.innerHTML = html;
 })();
+
+// Searchable Dropdown untuk Semua Kota & Semua Jurusan
+const searchableSelectSyncs = [];
+function syncSearchableSelects() {
+  searchableSelectSyncs.forEach(fn => fn());
+}
+
+function initSearchableSelect(selectEl, opts = {}) {
+  if (!selectEl || !selectEl.parentNode) return;
+  const {
+    title = 'Pilih',
+    placeholder = 'Cari...',
+    getAliases = () => []
+  } = opts;
+
+  // Build flat + grouped option index from <select>
+  const items = [];
+  Array.from(selectEl.children).forEach(child => {
+    if (child.tagName === 'OPTION') {
+      items.push({ value: child.value, label: child.textContent.trim(), group: '' });
+    } else if (child.tagName === 'OPTGROUP') {
+      const groupName = child.label || '';
+      Array.from(child.children).forEach(opt => {
+        const aliases = getAliases(opt.value) || [];
+        items.push({
+          value: opt.value,
+          label: opt.textContent.trim(),
+          group: groupName,
+          searchText: `${opt.textContent} ${groupName} ${aliases.join(' ')}`.toLowerCase()
+        });
+      });
+    }
+  });
+  items.forEach(it => {
+    if (!it.searchText) it.searchText = `${it.label} ${it.group}`.toLowerCase();
+  });
+
+  // Hide native select & insert styled trigger button
+  const origClass = selectEl.className;
+  selectEl.classList.add('ss-native-hidden');
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = `${origClass} ss-trigger`;
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-label', selectEl.getAttribute('aria-label') || title);
+
+  const labelSpan = document.createElement('span');
+  labelSpan.className = 'ss-trigger-label';
+  trigger.appendChild(labelSpan);
+  selectEl.parentNode.insertBefore(trigger, selectEl.nextSibling);
+
+  function syncTrigger() {
+    const found = items.find(i => i.value === selectEl.value) || items[0];
+    labelSpan.textContent = found ? found.label : '';
+    trigger.classList.toggle('is-selected', selectEl.value !== 'All');
+  }
+  syncTrigger();
+  searchableSelectSyncs.push(syncTrigger);
+
+  let backdrop = null;
+  let popover = null;
+  let searchEl = null;
+  let clearBtn = null;
+  let listEl = null;
+  let activeIdx = -1;
+  let visibleOptions = [];
+
+  function positionPopover() {
+    if (!popover || window.innerWidth <= 640) return;
+    const rect = trigger.getBoundingClientRect();
+    const minW = Math.max(rect.width, 260);
+    const maxW = Math.min(340, window.innerWidth - 24);
+    const width = Math.min(Math.max(minW, rect.width), maxW);
+    let left = rect.left;
+    if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
+    if (left < 12) left = 12;
+
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    popover.style.width = `${width}px`;
+    popover.style.left = `${left}px`;
+    if (openUp) {
+      popover.style.top = 'auto';
+      popover.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+      popover.style.maxHeight = `${Math.min(360, spaceAbove)}px`;
+    } else {
+      popover.style.bottom = 'auto';
+      popover.style.top = `${rect.bottom + 6}px`;
+      popover.style.maxHeight = `${Math.min(360, spaceBelow)}px`;
+    }
+  }
+
+  function closePopover() {
+    if (backdrop) { backdrop.remove(); backdrop = null; }
+    if (popover) { popover.remove(); popover = null; }
+    trigger.classList.remove('is-open');
+    trigger.setAttribute('aria-expanded', 'false');
+    window.removeEventListener('resize', positionPopover);
+    window.removeEventListener('scroll', positionPopover, true);
+    document.removeEventListener('keydown', onDocKeydown);
+  }
+
+  function selectValue(val) {
+    const changed = selectEl.value !== val;
+    selectEl.value = val;
+    syncTrigger();
+    closePopover();
+    if (changed) selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function renderList(rawQuery) {
+    const q = (rawQuery || '').trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const matched = items.filter(it => {
+      if (!tokens.length) return true;
+      if (it.value === 'All') return it.searchText.includes(q);
+      return tokens.every(t => it.searchText.includes(t));
+    });
+
+    listEl.innerHTML = '';
+    visibleOptions = [];
+    activeIdx = -1;
+
+    if (!matched.length) {
+      listEl.innerHTML = `<div class="ss-empty">Tidak ditemukan untuk "${escapeHtml(rawQuery)}"</div>`;
+      return;
+    }
+
+    let lastGroup = null;
+    const frag = document.createDocumentFragment();
+    matched.forEach(it => {
+      if (it.group && it.group !== lastGroup) {
+        lastGroup = it.group;
+        const gl = document.createElement('div');
+        gl.className = 'ss-group-label';
+        gl.textContent = it.group;
+        frag.appendChild(gl);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ss-option' + (it.value === selectEl.value ? ' is-selected' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', String(it.value === selectEl.value));
+      btn.innerHTML = `<span>${escapeHtml(it.label)}</span>` + (it.value === selectEl.value
+        ? `<svg class="ss-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+        : '');
+      btn.addEventListener('click', () => selectValue(it.value));
+      frag.appendChild(btn);
+      visibleOptions.push({ btn, value: it.value });
+    });
+    listEl.appendChild(frag);
+  }
+
+  function setActive(idx) {
+    if (!visibleOptions.length) return;
+    if (activeIdx >= 0 && visibleOptions[activeIdx]) visibleOptions[activeIdx].btn.classList.remove('is-active');
+    activeIdx = (idx + visibleOptions.length) % visibleOptions.length;
+    const target = visibleOptions[activeIdx].btn;
+    target.classList.add('is-active');
+    target.scrollIntoView({ block: 'nearest' });
+  }
+
+  function onDocKeydown(e) {
+    if (!popover) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePopover();
+      trigger.focus();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive(activeIdx + 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive(activeIdx <= 0 ? visibleOptions.length - 1 : activeIdx - 1);
+    } else if (e.key === 'Enter' && document.activeElement === searchEl) {
+      e.preventDefault();
+      const pick = activeIdx >= 0 ? visibleOptions[activeIdx] : visibleOptions[0];
+      if (pick) selectValue(pick.value);
+    }
+  }
+
+  function openPopover() {
+    // Close any other open searchable select first
+    document.querySelectorAll('.ss-backdrop').forEach(el => el.click());
+
+    backdrop = document.createElement('div');
+    backdrop.className = 'ss-backdrop';
+    backdrop.addEventListener('click', closePopover);
+
+    popover = document.createElement('div');
+    popover.className = 'ss-popover';
+    popover.setAttribute('role', 'dialog');
+    popover.setAttribute('aria-label', title);
+    popover.innerHTML = `
+      <div class="ss-sheet-head">
+        <span class="ss-sheet-title">${escapeHtml(title)}</span>
+        <button type="button" class="ss-sheet-close" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="ss-search-box">
+        <svg class="ss-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="ss-search-input" placeholder="${escapeHtml(placeholder)}" autocomplete="off" aria-label="${escapeHtml(placeholder)}">
+        <button type="button" class="ss-search-clear" aria-label="Hapus kata kunci">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="ss-list" role="listbox"></div>
+    `;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(popover);
+
+    searchEl = popover.querySelector('.ss-search-input');
+    clearBtn = popover.querySelector('.ss-search-clear');
+    listEl = popover.querySelector('.ss-list');
+    popover.querySelector('.ss-sheet-close').addEventListener('click', closePopover);
+
+    searchEl.addEventListener('input', () => {
+      clearBtn.style.display = searchEl.value ? 'inline-flex' : 'none';
+      renderList(searchEl.value);
+    });
+    clearBtn.addEventListener('click', () => {
+      searchEl.value = '';
+      clearBtn.style.display = 'none';
+      renderList('');
+      searchEl.focus();
+    });
+
+    renderList('');
+    positionPopover();
+    trigger.classList.add('is-open');
+    trigger.setAttribute('aria-expanded', 'true');
+
+    window.addEventListener('resize', positionPopover);
+    window.addEventListener('scroll', positionPopover, true);
+    document.addEventListener('keydown', onDocKeydown);
+
+    // Focus search input automatically on desktop; on mobile let user tap or focus gently
+    setTimeout(() => { if (searchEl) searchEl.focus(); }, 40);
+  }
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (popover) closePopover();
+    else openPopover();
+  });
+}
+
+initSearchableSelect(filterCity, {
+  title: 'Pilih Kota',
+  placeholder: 'Cari kota atau provinsi...',
+  getAliases: (val) => (CITY_BY_VALUE[val] && CITY_BY_VALUE[val].aliases) || []
+});
+initSearchableSelect(filterMajor, {
+  title: 'Pilih Jurusan',
+  placeholder: 'Cari jurusan...',
+  getAliases: (val) => (MAJOR_BY_ID[val] && MAJOR_BY_ID[val].aliases) || []
+});
 const liveMatchesByQuery = new Map();
 const liveStore = new Map(); // sourceUrl -> job (survives loadJobs() reloads)
 let liveSearching = 0;
@@ -731,6 +993,7 @@ btnResetFilters.addEventListener('click', () => {
   if (filterUserStatus) filterUserStatus.value = 'All';
   if (filterCity) filterCity.value = 'All';
   if (filterMajor) filterMajor.value = 'All';
+  syncSearchableSelects();
   setPill('all');
   applyFilters();
 });
