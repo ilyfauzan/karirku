@@ -226,7 +226,7 @@ function initSearchableSelect(selectEl, opts = {}) {
     if (!popover || window.innerWidth <= 640) return;
     const rect = trigger.getBoundingClientRect();
     const minW = Math.max(rect.width, 260);
-    const maxW = Math.min(340, window.innerWidth - 24);
+    const maxW = Math.min(440, window.innerWidth - 24);
     const width = Math.min(Math.max(minW, rect.width), maxW);
     let left = rect.left;
     if (left + width > window.innerWidth - 12) left = window.innerWidth - width - 12;
@@ -998,26 +998,52 @@ btnResetFilters.addEventListener('click', () => {
   applyFilters();
 });
 
-// Mobile Filter Toggle
-const filterPanelEl = document.getElementById('filter-panel');
+// Filter Modal / Drawer
+const filterModalEl = document.getElementById('filter-modal');
 const btnToggleFilter = document.getElementById('btn-toggle-filter');
+const btnCloseFilter = document.getElementById('btn-close-filter');
+const btnApplyFilter = document.getElementById('btn-apply-filter');
 const filterActiveBadge = document.getElementById('filter-active-badge');
+
 function updateFilterBadge() {
   if (!filterActiveBadge) return;
   let count = 0;
+  if (filterCity && filterCity.value !== 'All') count++;
   if (filterMajor && filterMajor.value !== 'All') count++;
   if (currentPillFilter !== 'all') count++;
   filterActiveBadge.textContent = String(count);
   filterActiveBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+  if (btnToggleFilter) btnToggleFilter.classList.toggle('has-active', count > 0);
 }
-if (btnToggleFilter && filterPanelEl) {
-  btnToggleFilter.addEventListener('click', () => {
-    const open = filterPanelEl.classList.toggle('is-open');
-    btnToggleFilter.setAttribute('aria-expanded', String(open));
-    const lbl = btnToggleFilter.querySelector('span');
-    if (lbl) lbl.textContent = open ? 'Selesai' : 'Atur';
+
+function openFilterModal() {
+  if (!filterModalEl) return;
+  filterModalEl.style.display = 'flex';
+  if (btnToggleFilter) btnToggleFilter.setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeFilterModal() {
+  if (!filterModalEl) return;
+  filterModalEl.style.display = 'none';
+  if (btnToggleFilter) btnToggleFilter.setAttribute('aria-expanded', 'false');
+  document.body.style.overflow = '';
+}
+
+if (btnToggleFilter) btnToggleFilter.addEventListener('click', openFilterModal);
+if (btnCloseFilter) btnCloseFilter.addEventListener('click', closeFilterModal);
+if (btnApplyFilter) btnApplyFilter.addEventListener('click', closeFilterModal);
+if (filterModalEl) {
+  filterModalEl.addEventListener('click', (e) => {
+    if (e.target === filterModalEl) closeFilterModal();
   });
 }
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && filterModalEl && filterModalEl.style.display === 'flex') {
+    if (document.querySelector('.ss-popover')) return;
+    closeFilterModal();
+  }
+});
 
 // Modal Close
 function hideJobModal() {
