@@ -24,8 +24,14 @@ button { cursor: pointer; }
 button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .icon { width: 16px; height: 16px; flex-shrink: 0; }
 
+/* ---------- Unified Dark Top Banner (Header + Hero) ---------- */
+.top-banner { position: relative; background: var(--black); overflow: hidden; padding-top: 60px; }
+.top-banner::after { content: ''; position: absolute; right: -120px; top: -100px; width: 440px; height: 440px; border-radius: 50%; background: var(--crimson); opacity: .22; pointer-events: none; z-index: 0; }
+
 /* ---------- Header ---------- */
-.site-header { position: sticky; top: 0; z-index: 50; background: var(--black); border-bottom: none; }
+.site-header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: transparent; border-bottom: none; transition: background .18s ease, box-shadow .18s ease; }
+.site-header.is-mid { background: rgba(0, 0, 0, .86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.site-header.is-scrolled { background: var(--black); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 2px 14px rgba(0,0,0,.22); }
 .header-container { max-width: 1320px; margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-logo { width: 32px; height: 32px; background: transparent; object-fit: contain; flex-shrink: 0; display: block; }
@@ -45,8 +51,7 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 .btn-clear { background: none; border: none; font-size: 22px; line-height: 1; color: var(--text-muted); min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- Hero ---------- */
-.hero { background: var(--black); color: #fff; padding: 16px 24px 36px; position: relative; overflow: hidden; }
-.hero::after { content: ''; position: absolute; right: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: var(--crimson); opacity: .22; pointer-events: none; }
+.hero { background: transparent; color: #fff; padding: 16px 24px 36px; position: relative; z-index: 1; }
 .hero-inner { max-width: 880px; margin: 0 auto; text-align: center; position: relative; z-index: 1; }
 .hero-eyebrow { font-size: 13px; color: #bbb; margin-bottom: 10px; text-wrap: balance; }
 .hero-title { font-size: clamp(26px, 4vw, 40px); font-weight: 700; color: #fff; letter-spacing: -0.03em; margin-bottom: 24px; text-wrap: balance; }
@@ -222,6 +227,7 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 
 /* Mobile (<= 640px): collapsible filter, stacked search, bottom-sheet modal */
 @media (max-width: 640px) {
+  .top-banner { padding-top: 58px; }
   .header-container { padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); height: 58px; }
   .brand h1 { font-size: 18px; }
   .header-actions { gap: 8px; }

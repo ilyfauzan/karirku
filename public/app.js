@@ -842,8 +842,24 @@ function connectRealtimeEvents() {
   };
 }
 
+// Header menyatu dengan hero di posisi paling atas, frosted gelap saat scroll di dalam hero, lalu solid hitam di area putih
+const siteHeaderEl = document.getElementById('site-header');
+const topBannerEl = document.getElementById('top-banner');
+function syncHeaderBackground() {
+  if (!siteHeaderEl || !topBannerEl) return;
+  const headerH = siteHeaderEl.offsetHeight || 58;
+  const bannerBottom = topBannerEl.getBoundingClientRect().bottom;
+  const pastBanner = bannerBottom <= headerH + 2;
+  const inMidHero = !pastBanner && window.scrollY > 6;
+  siteHeaderEl.classList.toggle('is-scrolled', pastBanner);
+  siteHeaderEl.classList.toggle('is-mid', inMidHero);
+}
+window.addEventListener('scroll', syncHeaderBackground, { passive: true });
+window.addEventListener('resize', syncHeaderBackground, { passive: true });
+
 // Init
 document.addEventListener('DOMContentLoaded', () => {
+  syncHeaderBackground();
   loadJobs();
   connectRealtimeEvents();
 });

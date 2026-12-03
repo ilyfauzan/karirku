@@ -35,39 +35,41 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- Header -->
-  <header class="site-header">
-    <div class="header-container">
-      <div class="brand">
-        <img src="/karirkulogo-light.png" alt="Karirku" class="brand-logo">
-        <h1>Karirku</h1>
+  <div class="top-banner" id="top-banner">
+    <!-- Header -->
+    <header class="site-header" id="site-header">
+      <div class="header-container">
+        <div class="brand">
+          <img src="/karirkulogo-light.png" alt="Karirku" class="brand-logo">
+          <h1>Karirku</h1>
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <!-- Hero: Dealls-style big rounded search + Jobstreet-style location field -->
-  <section class="hero">
-    <div class="hero-inner">
-      <p class="hero-eyebrow">Agregator Lowongan Magang &amp; Fresh Graduate Terpadu Indonesia</p>
-      <h2 class="hero-title">Temukan magang &amp; kerja pertamamu</h2>
-      <div class="search-bar">
-        <div class="search-input-row">
-          <svg class="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="search-input" placeholder="Cari jurusan, posisi, perusahaan" enterkeyhint="search" autocomplete="off" aria-label="Cari lowongan">
-          <button id="btn-clear-search" class="btn-clear" type="button" aria-label="Hapus pencarian" style="display: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <!-- Hero: Dealls-style big rounded search + Jobstreet-style location field -->
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="hero-eyebrow">Agregator Lowongan Magang &amp; Fresh Graduate Terpadu Indonesia</p>
+        <h2 class="hero-title">Temukan magang &amp; kerja pertamamu</h2>
+        <div class="search-bar">
+          <div class="search-input-row">
+            <svg class="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-input" placeholder="Cari jurusan, posisi, perusahaan" enterkeyhint="search" autocomplete="off" aria-label="Cari lowongan">
+            <button id="btn-clear-search" class="btn-clear" type="button" aria-label="Hapus pencarian" style="display: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+          </div>
+          <span class="search-divider"></span>
+          <div class="city-select-wrap">
+            <svg class="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <select id="filter-city" class="select-inline" aria-label="Kota">
+              <option value="All">Semua Kota</option>
+            </select>
+            <svg class="icon-select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <button id="btn-search-submit" class="btn-search-submit" type="button">Cari</button>
         </div>
-        <span class="search-divider"></span>
-        <div class="city-select-wrap">
-          <svg class="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          <select id="filter-city" class="select-inline" aria-label="Kota">
-            <option value="All">Semua Kota</option>
-          </select>
-          <svg class="icon-select-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </div>
-        <button id="btn-search-submit" class="btn-search-submit" type="button">Cari</button>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   <main class="main-container">
     <!-- Kalibrr-style filter sidebar -->
