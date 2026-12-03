@@ -27,38 +27,27 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 /* ---------- Unified Dark Top Banner (Header + Hero) ---------- */
 .top-banner {
   position: relative;
-  background-color: var(--black);
-  background-image:
-    radial-gradient(ellipse 68% 62% at 84% -8%, rgba(203, 41, 87, .34) 0%, rgba(203, 41, 87, .10) 42%, transparent 72%),
-    radial-gradient(ellipse 52% 55% at 12% 105%, rgba(203, 41, 87, .22) 0%, transparent 65%),
-    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(255, 255, 255, .06) 0%, transparent 70%);
+  background-color: #0b0b0d;
+  background-image: linear-gradient(180deg, #000000 0%, #111114 100%);
   overflow: hidden;
   padding-top: 60px;
 }
-/* Subtle architectural grid motif fading smoothly toward edges */
+/* Hand-crafted editorial topographic contour motif (matte, zero neon glow) */
 .top-banner::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, .06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, .06) 1px, transparent 1px),
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .16) 1px, transparent 0);
-  background-size: 36px 36px, 36px 36px, 36px 36px;
-  -webkit-mask-image: radial-gradient(ellipse 90% 88% at 50% 32%, #000 30%, transparent 95%);
-  mask-image: radial-gradient(ellipse 90% 88% at 50% 32%, #000 30%, transparent 95%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 460' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke-width='1.15'%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.075' d='M-80 390 C 140 315, 270 130, 540 190 C 810 250, 1020 420, 1520 275'/%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.095' d='M-80 342 C 175 262, 315 90, 575 148 C 835 206, 1055 372, 1520 222'/%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.11' d='M-80 294 C 210 212, 355 52, 610 108 C 865 164, 1090 322, 1520 172'/%3E%3Cpath stroke='%23CB2957' stroke-opacity='0.44' d='M-80 246 C 245 162, 400 18, 650 72 C 900 126, 1125 274, 1520 122'/%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.095' d='M-80 198 C 280 115, 445 -14, 690 38 C 935 90, 1160 226, 1520 74'/%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.07' d='M-80 150 C 315 68, 490 -44, 730 4 C 970 52, 1195 178, 1520 26'/%3E%3Cpath stroke='%23ffffff' stroke-opacity='0.08' d='M-80 432 C 235 388, 475 275, 765 325 C 1055 375, 1265 445, 1520 355'/%3E%3Cpath stroke='%23CB2957' stroke-opacity='0.24' d='M-80 468 C 260 428, 515 318, 800 362 C 1085 406, 1295 468, 1520 392'/%3E%3Cellipse cx='1220' cy='70' rx='260' ry='120' transform='rotate(-14 1220 70)' stroke='%23ffffff' stroke-opacity='0.065'/%3E%3Cellipse cx='1220' cy='70' rx='185' ry='82' transform='rotate(-14 1220 70)' stroke='%23CB2957' stroke-opacity='0.28'/%3E%3Cellipse cx='1220' cy='70' rx='112' ry='46' transform='rotate(-14 1220 70)' stroke='%23ffffff' stroke-opacity='0.075'/%3E%3Cellipse cx='180' cy='380' rx='230' ry='95' transform='rotate(10 180 380)' stroke='%23ffffff' stroke-opacity='0.06'/%3E%3Cellipse cx='180' cy='380' rx='150' ry='58' transform='rotate(10 180 380)' stroke='%23ffffff' stroke-opacity='0.075'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center;
   pointer-events: none;
   z-index: 0;
 }
-/* Diagonal subtle geometric contour lines */
 .top-banner::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    repeating-linear-gradient(-35deg, transparent 0, transparent 68px, rgba(203, 41, 87, .09) 68px, rgba(203, 41, 87, .09) 69px);
-  -webkit-mask-image: radial-gradient(ellipse 75% 85% at 85% 20%, #000 10%, transparent 78%);
-  mask-image: radial-gradient(ellipse 75% 85% at 85% 20%, #000 10%, transparent 78%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .28) 0%, transparent 28%, transparent 78%, rgba(0, 0, 0, .35) 100%);
   pointer-events: none;
   z-index: 0;
 }
