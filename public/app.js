@@ -1145,6 +1145,29 @@ function syncHeaderBackground() {
 window.addEventListener('scroll', syncHeaderBackground, { passive: true });
 window.addEventListener('resize', syncHeaderBackground, { passive: true });
 
+// Dark / Light Theme Toggle
+const btnThemeToggle = document.getElementById('btn-theme-toggle');
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  if (isDark) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  if (btnThemeToggle) {
+    btnThemeToggle.setAttribute('aria-label', isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap');
+    btnThemeToggle.setAttribute('title', isDark ? 'Mode Terang' : 'Mode Gelap');
+  }
+  try { localStorage.setItem('karirku_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+}
+if (btnThemeToggle) {
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  btnThemeToggle.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+}
+
 // Init
 document.addEventListener('DOMContentLoaded', () => {
   syncHeaderBackground();
