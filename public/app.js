@@ -1,4 +1,5 @@
 // State
+let baseJobs = [];
 let allJobs = [];
 let filteredJobs = [];
 let selectedJob = null;
@@ -110,13 +111,12 @@ function getShortSource(src) {
 }
 
 // Fetch and Load Jobs
-async function loadJobs() {
+async function loadJobs(opts = {}) {
   try {
     const res = await fetch('/api/jobs');
     const data = await res.json();
-    allJobs = data.jobs || [];
-    mergeLiveStore();
-    applyFilters();
+    baseJobs = data.jobs || [];
+    applyFilters({ preservePage: !!opts.preservePage });
   } catch (err) {
     console.error('Failed fetching jobs', err);
     feedCount.textContent = 'Gagal memuat';
@@ -439,24 +439,32 @@ function setSearchLoading(active, text) {
   }
 }
 
-function mergeLiveStore() {
-  if (liveStore.size === 0) return;
+function buildScopedJobs(liveSet, majorLiveSet) {
+  const allowedUrls = new Set();
+  if (liveSet) liveSet.forEach(u => allowedUrls.add(u));
+  if (majorLiveSet) majorLiveSet.forEach(u => allowedUrls.add(u));
+
+  const pool = baseJobs.slice();
+  if (allowedUrls.size === 0) return pool;
+
   const idxByUrl = new Map();
-  allJobs.forEach((j, i) => { if (j.sourceUrl) idxByUrl.set(j.sourceUrl, i); });
+  pool.forEach((j, i) => { if (j.sourceUrl) idxByUrl.set(j.sourceUrl, i); });
   const extra = [];
-  liveStore.forEach((job, url) => {
+  allowedUrls.forEach(url => {
+    const job = liveStore.get(url);
+    if (!job) return;
     const idx = idxByUrl.get(url);
     if (idx !== undefined) {
-      allJobs[idx] = { ...allJobs[idx], ...job };
+      pool[idx] = { ...pool[idx], ...job };
     } else {
       extra.push(job);
     }
   });
-  if (extra.length) allJobs = [...extra, ...allJobs];
+  return extra.length ? [...extra, ...pool] : pool;
 }
 
 // Apply Client-Side Filtering
-function applyFilters() {
+function applyFilters(opts = {}) {
   const query = normQ(searchInput.value);
   const userStatus = filterUserStatus ? filterUserStatus.value : 'All';
   const selectedCity = filterCity ? filterCity.value : 'All';
@@ -471,20 +479,24 @@ function applyFilters() {
     ? query.split(/\s+/).filter(t => t.length > 2 && !['jurusan', 'prodi', 'fakultas', 'teknik', 'ilmu', 'pendidikan', 'sarjana', 'semua'].includes(t))
     : [];
 
+  // Only include live-fetched jobs belonging to the CURRENT query/major (prevents previous search results from leaking)
+  allJobs = buildScopedJobs(liveSet, majorLiveSet);
+
   filteredJobs = allJobs.filter(job => {
     const reqText = Array.isArray(job.requirements) ? job.requirements.join(' ') : '';
     const titleDesc = `${job.title} ${job.description || ''} ${reqText}`.toLowerCase();
+    const titleCompanyLoc = `${job.title} ${job.company} ${job.location}`.toLowerCase();
     const haystack = `${job.title} ${job.company} ${job.location} ${job.description || ''} ${reqText}`.toLowerCase();
 
-    // Search query (direct text match, live-fetched match, major aliases, or token match)
+    // Search query (direct exact phrase, live-fetched match for THIS query, major aliases, or token match on title/company/location)
     if (query && !isAllMajorsQuery) {
       const directMatch = haystack.includes(query);
-      const liveMatch = (liveSet && liveSet.has(job.sourceUrl)) || (job._liveQuery && job._liveQuery === query);
+      const liveMatch = !!(liveSet && liveSet.has(job.sourceUrl));
       const aliasMatch = !(liveSet && liveSet.size > 0) && aliasHits.some(m =>
         m.kw.some(kw => matchesKeyword(titleDesc, kw)) ||
         m.aliases.some(a => a.length >= 5 && titleDesc.includes(a))
       );
-      const tokenMatch = meaningfulTokens.length > 0 && meaningfulTokens.every(tok => haystack.includes(tok));
+      const tokenMatch = meaningfulTokens.length > 0 && meaningfulTokens.every(tok => titleCompanyLoc.includes(tok));
       if (!directMatch && !liveMatch && !aliasMatch && !tokenMatch) return false;
     }
 
@@ -578,7 +590,7 @@ function applyFilters() {
     filteredJobs.sort((a, b) => (b.relevance || 0) - (a.relevance || 0));
   }
 
-  currentPage = 1;
+  if (!opts.preservePage) currentPage = 1;
   updateFilterBadge();
   renderJobs(filteredJobs);
 }
@@ -844,11 +856,9 @@ async function triggerLiveSearch(query, attempt = 0) {
     if (!liveMatchesByQuery.has(qKey)) liveMatchesByQuery.set(qKey, new Set());
     const urlSet = liveMatchesByQuery.get(qKey);
     live.forEach(j => {
-      j._liveQuery = qKey;
       urlSet.add(j.sourceUrl);
       liveStore.set(j.sourceUrl, j);
     });
-    mergeLiveStore();
 
     // Portals (Glints & Jobstreet) still loading in the background -> poll again
     if (data.chromeSearching && attempt < 14) {
@@ -881,7 +891,7 @@ async function triggerLiveSearch(query, attempt = 0) {
       setSearchLoading(true, `Memuat hasil "${query}" dari Glints & Jobstreet...`);
     } else {
       setSearchLoading(false);
-      applyFilters();
+      applyFilters({ preservePage: attempt > 0 });
     }
 
     if (retryLater && stillOnQuery) {
@@ -1109,10 +1119,10 @@ function connectRealtimeEvents() {
           return;
         }
         if (payload.reason === 'live-search-portals' && searchInput.value.trim().length >= 3) {
-          // Update diam-diam di background (attempt = 1) tanpa menampilkan ulang loading bar
+          // Update diam-diam di background (attempt = 1) tanpa menampilkan ulang loading bar dan tanpa reset halaman
           if (!isSearchLoading) triggerLiveSearch(searchInput.value.trim(), 1);
         } else {
-          loadJobs();
+          loadJobs({ preservePage: true });
         }
         if (btnSync && !btnSync.disabled) {
           const span = btnSync.querySelector('span');
