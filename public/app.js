@@ -618,7 +618,6 @@ function renderJobs(jobs) {
   const pageJobs = jobs.slice(start, start + PAGE_SIZE);
 
   jobGrid.innerHTML = pageJobs.map(job => {
-    const isIntern = (job.type || '').toLowerCase().includes('magang') || (job.type || '').toLowerCase().includes('intern');
     const shortSource = escapeHtml(getShortSource(job.source));
     const cleanLoc = escapeHtml(job.location ? job.location.split('/')[0].trim() : 'Indonesia');
     const mode = escapeHtml(job.workMode ? job.workMode.split('/')[0].trim() : '');
@@ -631,7 +630,6 @@ function renderJobs(jobs) {
           <h3 class="job-title">${escapeHtml(job.title)}</h3>
           <div class="job-company-name">${escapeHtml(job.company)}</div>
           <div class="job-tags">
-            ${isIntern ? '<span class="tag tag-blue">Magang</span>' : ''}
             <span class="tag tag-outline">${cleanLoc}</span>
             ${mode ? `<span class="tag tag-outline">${mode}</span>` : ''}
           </div>
@@ -711,13 +709,7 @@ window.openJobDetail = function(jobId) {
   document.getElementById('modal-title').textContent = selectedJob.title;
   document.getElementById('modal-company').textContent = selectedJob.company;
   const modalTypeEl = document.getElementById('modal-type');
-  const isInternModal = (selectedJob.type || '').toLowerCase().includes('magang') || (selectedJob.type || '').toLowerCase().includes('intern');
-  if (isInternModal) {
-    modalTypeEl.textContent = 'Magang';
-    modalTypeEl.style.display = '';
-  } else {
-    modalTypeEl.style.display = 'none';
-  }
+  if (modalTypeEl) modalTypeEl.style.display = 'none';
   document.getElementById('modal-source-badge').textContent = getShortSource(selectedJob.source);
   document.getElementById('modal-location').textContent = selectedJob.location;
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
