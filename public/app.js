@@ -344,9 +344,6 @@ function renderJobs(jobs) {
 
   jobGrid.innerHTML = pageJobs.map(job => {
     const isIntern = (job.type || '').toLowerCase().includes('magang') || (job.type || '').toLowerCase().includes('intern');
-    const typeLabel = isIntern ? 'Magang' : 'Fresh Grad';
-    const typeClass = isIntern ? 'tag-blue' : 'tag-gray';
-    const initials = escapeHtml(getCompanyInitials(job.company));
     const shortSource = escapeHtml(getShortSource(job.source));
     const cleanLoc = escapeHtml(job.location ? job.location.split('/')[0].trim() : 'Indonesia');
     const mode = escapeHtml(job.workMode ? job.workMode.split('/')[0].trim() : '');
@@ -355,12 +352,11 @@ function renderJobs(jobs) {
 
     return `
       <article class="job-item${selected}" data-id="${safeId}">
-        <div class="company-avatar">${initials}</div>
         <div class="job-main">
           <h3 class="job-title">${escapeHtml(job.title)}</h3>
           <div class="job-company-name">${escapeHtml(job.company)}</div>
           <div class="job-tags">
-            <span class="tag ${typeClass}">${typeLabel}</span>
+            ${isIntern ? '<span class="tag tag-blue">Magang</span>' : ''}
             <span class="tag tag-outline">${cleanLoc}</span>
             ${mode ? `<span class="tag tag-outline">${mode}</span>` : ''}
           </div>
@@ -439,12 +435,18 @@ window.openJobDetail = function(jobId) {
 
   document.getElementById('modal-title').textContent = selectedJob.title;
   document.getElementById('modal-company').textContent = selectedJob.company;
-  document.getElementById('modal-type').textContent = selectedJob.type;
+  const modalTypeEl = document.getElementById('modal-type');
+  const isInternModal = (selectedJob.type || '').toLowerCase().includes('magang') || (selectedJob.type || '').toLowerCase().includes('intern');
+  if (isInternModal) {
+    modalTypeEl.textContent = 'Magang';
+    modalTypeEl.style.display = '';
+  } else {
+    modalTypeEl.style.display = 'none';
+  }
   document.getElementById('modal-source-badge').textContent = getShortSource(selectedJob.source);
   document.getElementById('modal-location').textContent = selectedJob.location;
   document.getElementById('modal-deadline').textContent = selectedJob.deadline || 'Segera';
   document.getElementById('modal-mode').textContent = selectedJob.workMode || 'Onsite';
-  document.getElementById('modal-avatar').textContent = getCompanyInitials(selectedJob.company);
   document.getElementById('modal-desc').textContent = selectedJob.description || 'Deskripsi lengkap tersedia di halaman sumber.';
   const reqListEl = document.getElementById('modal-reqs');
   reqListEl.textContent = '';

@@ -260,10 +260,9 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
   .pill-sm { padding: 8px 6px; }
 
   .feed-bar h2 { font-size: 18px; }
-  .job-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px 12px; padding: 14px; }
-  .company-avatar { width: 42px; height: 42px; font-size: 13px; border-radius: 10px; }
-  .job-title { font-size: 14px; }
-  .job-side { grid-column: 2; grid-row: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
+  .job-item { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+  .job-title { font-size: 15px; }
+  .job-side { flex-direction: row; align-items: center; justify-content: flex-start; }
   .tag { font-size: 11px; padding: 3px 9px; }
 
   .match-banner { flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; }
@@ -292,11 +291,7 @@ button, a, .job-item, .pill, .page-btn { -webkit-tap-highlight-color: transparen
 
 /* Very Small Phones (<= 420px) */
 @media (max-width: 420px) {
-  .company-avatar { width: 40px; height: 40px; }
-  .job-item { grid-template-columns: 40px minmax(0, 1fr); gap: 8px 10px; }
   .modal-quick-info { grid-template-columns: 1fr; }
-  #match-modal .modal-footer { flex-direction: column-reverse; }
-  #match-modal .modal-footer .btn { width: 100%; }
 }
 
 @media (max-width: 340px) {
